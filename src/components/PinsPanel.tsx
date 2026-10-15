@@ -5,6 +5,7 @@ import {
   removePin,
   renamePin,
 } from "../store";
+import { PinIcon } from "../icons";
 
 // User-dropped custom pins: drop one anywhere on the map (for a complex OSM is
 // missing, a job site, etc.), rename it, fly to it, or remove it. Persisted to
@@ -16,7 +17,7 @@ export function PinsPanel() {
   return (
     <section class="pins-panel">
       <div class="pins-head">
-        <span class="pins-title">📍 My Pins ({pins.length})</span>
+        <span class="pins-title"><PinIcon /> My pins ({pins.length})</span>
         <button
           class={placing ? "pins-add on" : "pins-add"}
           type="button"
@@ -77,7 +78,7 @@ const styles = `
   display: flex; align-items: center; gap: 8px;
   padding: 9px 12px 6px;
 }
-.pins-title { flex: 1 1 auto; font-size: 13px; font-weight: 700; color: var(--pin); }
+.pins-title { flex: 1 1 auto; display: inline-flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 700; color: var(--pin); }
 .pins-add {
   flex: 0 0 auto; padding: 3px 10px; font-size: 11px; font-weight: 600;
   color: var(--pin); background: var(--pin-chip); border: 1px solid var(--pin-line); border-radius: 999px;

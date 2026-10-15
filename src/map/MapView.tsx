@@ -58,6 +58,7 @@ import { googleMapsLink } from "../data/links";
 import { CATEGORIES, CATEGORY_BY_ID } from "../data/taxonomy";
 import { FORT_MEADE_CENTER, MAP_BOUNDS, MAP_CENTER, INITIAL_ZOOM } from "../data/config";
 import type { CategoryId, PlaceFeature } from "../data/types";
+import { PIN_SVG } from "../icons";
 
 const CATEGORY_IDS: CategoryId[] = CATEGORIES.map((c) => c.id);
 
@@ -252,14 +253,16 @@ function ensurePopupStyles(): void {
   border-radius: 6px;
 }
 .mv-popup .mv-pin-remove:hover { border-color: var(--pin-strong); }
-.mv-pin-ctrl button { font-size: 15px; line-height: 29px; }
 .mv-pin-ctrl button.active { background: #e64980; }
-:root[data-theme="dark"] .maplibregl-ctrl-group { background: var(--panel-2); }
-:root[data-theme="dark"] .maplibregl-ctrl-group button + button { border-top-color: var(--border); }
-:root[data-theme="dark"] .maplibregl-ctrl button .maplibregl-ctrl-icon { filter: invert(1); }
-:root[data-theme="dark"] .maplibregl-ctrl-attrib { background: rgba(27, 25, 21, 0.85); color: var(--text); }
-:root[data-theme="dark"] .maplibregl-ctrl-attrib a { color: var(--text); }
-:root[data-theme="dark"] .maplibregl-ctrl-attrib-button { filter: invert(1); }
+.maplibregl-ctrl-group { background: var(--panel); }
+.maplibregl-ctrl-group button + button { border-top-color: var(--border); }
+.maplibregl-ctrl-group button:hover { background: var(--panel-2); }
+.mv-pin-ctrl button { display: flex; align-items: center; justify-content: center; color: var(--text); }
+.mv-pin-ctrl button.active { color: #fff; }
+.maplibregl-ctrl-attrib { background: var(--panel); color: var(--text); }
+.maplibregl-ctrl-attrib a { color: var(--text); }
+:root:not([data-theme="light"]) .maplibregl-ctrl button .maplibregl-ctrl-icon { filter: invert(1); }
+:root:not([data-theme="light"]) .maplibregl-ctrl-attrib-button { filter: invert(1); }
 `;
   document.head.appendChild(el);
 }
@@ -313,7 +316,7 @@ function popupHTML(props: PlaceFeature["properties"]): string {
     }
     if (tags.units) tagRows.push(`<div>Units: ${esc(tags.units)}</div>`);
     tagRows.push(
-      `<div>🪖 ${distanceToFortMeadeMi(props.lat, props.lng).toFixed(1)} mi to Fort Meade</div>`,
+      `<div>${distanceToFortMeadeMi(props.lat, props.lng).toFixed(1)} mi to Fort Meade</div>`,
     );
     const website = safeUrl(tags.website);
     if (website) {
@@ -337,7 +340,7 @@ function popupHTML(props: PlaceFeature["properties"]): string {
     const nbBtn = `<button type="button" class="mv-nearby${nearbyOn ? " on" : ""}" data-id="${esc(props.id)}" data-name="${esc(
       props.name || "Apartment",
     )}" data-lng="${props.lng}" data-lat="${props.lat}">${
-      nearbyOn ? "✕ Hide nearby" : "🍽 Food & fun nearby"
+      nearbyOn ? "Hide nearby" : "Food & fun nearby"
     }</button>`;
     return `<div class="mv-popup">
       <h3>${name}</h3>
@@ -433,7 +436,7 @@ export function MapView() {
         b.title = "Drop a custom pin, then click the map";
         b.setAttribute("aria-label", "Drop a custom pin");
         b.setAttribute("aria-pressed", "false");
-        b.textContent = "📍";
+        b.innerHTML = PIN_SVG;
         b.addEventListener("click", () => {
           pinPlacingMode.value = !pinPlacingMode.value;
         });
@@ -607,9 +610,9 @@ export function MapView() {
       popupRef.current?.remove();
       const gmaps = `https://www.google.com/maps/search/?api=1&query=${coords[1]},${coords[0]}`;
       const html = `<div class="mv-popup">
-        <h3>📍 ${esc(name)}</h3>
+        <h3>${esc(name)}</h3>
         <div class="mv-links"><a href="${gmaps}" target="_blank" rel="noopener">Open in Google Maps</a></div>
-        <button type="button" class="mv-pin-remove" data-id="${esc(id)}">✕ Remove pin</button>
+        <button type="button" class="mv-pin-remove" data-id="${esc(id)}">Remove pin</button>
       </div>`;
       popupRef.current = new maplibregl.Popup({
         className: "mv-popup",
@@ -667,7 +670,7 @@ export function MapView() {
           if (!id || !Number.isFinite(lng) || !Number.isFinite(lat)) return;
           if (nearbyFocus.value?.id === id) {
             clearNearby();
-            nb.textContent = "🍽 Food & fun nearby";
+            nb.textContent = "Food & fun nearby";
             nb.classList.remove("on");
           } else {
             showNearby({ id, name: nm, lng, lat });
@@ -681,7 +684,7 @@ export function MapView() {
               ],
               { padding: 30 },
             );
-            nb.textContent = "✕ Hide nearby";
+            nb.textContent = "Hide nearby";
             nb.classList.add("on");
           }
         });

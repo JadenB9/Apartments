@@ -7,6 +7,7 @@ import { NearbyPanel } from "./components/NearbyPanel";
 import { Sidebar } from "./components/Sidebar";
 import { ApartmentTiles } from "./components/ApartmentTiles";
 import { theme, toggleTheme } from "./store";
+import { MoonIcon, SunIcon } from "./icons";
 
 export function App() {
   const dark = theme.value === "dark"; // subscribe
@@ -24,7 +25,7 @@ export function App() {
               aria-label={dark ? "Switch to light theme" : "Switch to dark theme"}
               title={dark ? "Light theme" : "Dark theme"}
             >
-              {dark ? "☀" : "☾"}
+              {dark ? <SunIcon /> : <MoonIcon />}
             </button>
           </div>
           <p>Apartments, food, shopping &amp; entertainment between Baltimore and DC.</p>
@@ -84,8 +85,8 @@ const css = `
 .app-head-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
 .theme-btn {
   flex: 0 0 auto;
+  display: inline-flex; align-items: center; justify-content: center;
   width: 30px; height: 30px; padding: 0;
-  font-size: 15px; line-height: 1;
   color: var(--muted); background: var(--panel-2);
   border: 1px solid var(--border); border-radius: 999px;
 }

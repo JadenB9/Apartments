@@ -155,7 +155,7 @@ function Tile({ apt, selected }: { apt: Apartment; selected: boolean }) {
         </button>
       </div>
       {apt.town ? <div class="apt-town">{apt.town}</div> : null}
-      <div class="apt-dist">🪖 {distanceToFortMeadeMi(apt.lat, apt.lng).toFixed(1)} mi to Fort Meade</div>
+      <div class="apt-dist">{distanceToFortMeadeMi(apt.lat, apt.lng).toFixed(1)} mi to Fort Meade</div>
       <div class="apt-links">
         <LinkBtn href={links?.googleMaps} label="Maps" title={`${apt.name} on Google Maps`} />
         <LinkBtn href={links?.apartmentsCom} label="Apts" title="Apartments.com listings nearby" />

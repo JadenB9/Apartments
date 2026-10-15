@@ -35,16 +35,19 @@ export function distanceToFortMeadeMi(lat: number, lng: number): number {
 }
 
 // ---- Theme ----
-// index.html sets data-theme before paint; the toggle writes the same
-// localStorage key j4den.com uses, so the choice carries across the site.
+// index.html sets data-theme="light" before paint when light is wanted; dark
+// is the default and carries no attribute (the j4den.com convention). The
+// toggle writes the same localStorage key the site uses, so the choice
+// carries across j4den.com.
 export const theme = signal<"light" | "dark">(
-  document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light",
+  document.documentElement.getAttribute("data-theme") === "light" ? "light" : "dark",
 );
 
 export function toggleTheme(): void {
   const next = theme.value === "dark" ? "light" : "dark";
   theme.value = next;
-  document.documentElement.setAttribute("data-theme", next);
+  if (next === "light") document.documentElement.setAttribute("data-theme", "light");
+  else document.documentElement.removeAttribute("data-theme");
   try {
     localStorage.setItem("theme", next);
   } catch {

@@ -9,17 +9,22 @@
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23b91c1c' d='M12 2c-3.9 0-7 3.1-7 7 0 5 7 13 7 13s7-8 7-13c0-3.9-3.1-7-7-7'/%3E%3Ccircle cx='12' cy='9' r='2.5' fill='%23fff'/%3E%3C/svg%3E"
     />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f7f3ea" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1b1915" />
     <script>
-      // Same theme rule as the rest of j4den.com: the saved "theme" choice,
-      // else the device setting. Runs before paint so there's no flash.
+      // Same theme rule as the rest of j4den.com (js/theme-attr.js): light is
+      // marked with data-theme="light", dark is the default and carries no
+      // attribute. The saved "theme" choice wins, else the device setting.
+      // Runs before paint so there's no flash.
       (function () {
-        var theme = "light";
         try {
           var saved = localStorage.getItem("theme");
-          if (saved === "light" || saved === "dark") theme = saved;
-          else if (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) theme = "dark";
+          if (saved === "light" || (!saved && window.matchMedia &&
+              window.matchMedia("(prefers-color-scheme: light)").matches)) {
+            document.documentElement.setAttribute("data-theme", "light");
+          }
         } catch (e) {}
-        document.documentElement.setAttribute("data-theme", theme);
       })();
     </script>
     <link rel="preconnect" href="https://server.arcgisonline.com" />

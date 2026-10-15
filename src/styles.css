@@ -1,5 +1,41 @@
 :root {
-  /* Warm "paper" light theme — hand-set palette, not a stock dashboard. */
+  /* Warm "paper" palette, dark version — hand-set, not a stock dashboard.
+     Dark is the default on j4den.com and carries no attribute; the light set
+     below is applied by data-theme="light" (see the script in index.html). */
+  --bg: #12110e;
+  --panel: #1b1915;
+  --panel-2: #26231d;
+  --border: #3a342a;
+  --text: #ece6d8;
+  --muted: #a39883;
+  --accent: #5cbcb3;
+  --accent-soft: #1d3634;
+  --bookmark: #6aa8f0;
+  --bookmark-soft: #18222f;
+  --bookmark-hover: #1f2d3e;
+  --bookmark-line: #2f4a6b;
+  --nearby: #69c27c;
+  --nearby-soft: #172219;
+  --nearby-hover: #1e2c20;
+  --nearby-sel: #243a28;
+  --nearby-line: #2f5a38;
+  --pin: #f783ac;
+  --pin-strong: #e64980;
+  --pin-soft: #27161d;
+  --pin-chip: #3a1c28;
+  --pin-line: #6b2d45;
+  --apartments: #f0772f;
+  --food: #e8590c;
+  --shopping: #9775fa;
+  --entertainment: #51cf66;
+  --head-sheen: rgba(255, 255, 255, 0.03);
+  --shadow: rgba(0, 0, 0, 0.5);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color-scheme: dark;
+}
+
+:root[data-theme="light"] {
+  /* Light version of the same paper palette. */
   --bg: #ebe5d8;
   --panel: #f7f3ea;
   --panel-2: #ece5d6;
@@ -28,39 +64,7 @@
   --pin-line: #f2a9c7;
   --head-sheen: rgba(255, 255, 255, 0.5);
   --shadow: rgba(60, 50, 30, 0.18);
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   color-scheme: light;
-}
-
-/* Dark version of the same paper palette. The theme follows j4den.com's
-   saved choice (localStorage "theme"), else the device setting — see the
-   script in index.html. */
-:root[data-theme="dark"] {
-  --bg: #12110e;
-  --panel: #1b1915;
-  --panel-2: #26231d;
-  --border: #3a342a;
-  --text: #ece6d8;
-  --muted: #a39883;
-  --accent: #5cbcb3;
-  --accent-soft: #1d3634;
-  --bookmark: #6aa8f0;
-  --bookmark-soft: #18222f;
-  --bookmark-hover: #1f2d3e;
-  --bookmark-line: #2f4a6b;
-  --nearby: #69c27c;
-  --nearby-soft: #172219;
-  --nearby-hover: #1e2c20;
-  --nearby-sel: #243a28;
-  --nearby-line: #2f5a38;
-  --pin: #f783ac;
-  --pin-strong: #e64980;
-  --pin-soft: #27161d;
-  --pin-chip: #3a1c28;
-  --pin-line: #6b2d45;
-  --head-sheen: rgba(255, 255, 255, 0.03);
-  --shadow: rgba(0, 0, 0, 0.5);
-  color-scheme: dark;
 }
 
 * { box-sizing: border-box; }
