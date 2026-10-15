@@ -11,15 +11,22 @@
 
 import { useEffect, useRef } from "preact/hooks";
 import { effect } from "@preact/signals";
-import maplibregl from "maplibre-gl";
+import * as maplibregl from "maplibre-gl";
 import type {
   ExpressionSpecification,
   GeoJSONSource,
   MapGeoJSONFeature,
   MapLayerMouseEvent,
+  MapMouseEvent,
   StyleSpecification,
 } from "maplibre-gl";
+import type * as GeoJSON from "geojson";
 import "maplibre-gl/dist/maplibre-gl.css";
+// MapLibre 6 ships its worker as a separate file; Vite bundles it and hands
+// back the URL so the map can spin it up.
+import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
+
+maplibregl.setWorkerUrl(workerUrl);
 
 import {
   activeFilters,
@@ -939,7 +946,7 @@ export function MapView() {
       map.on("mouseleave", "pins", onLeave);
 
       // Pin-placing mode: next map click drops a pin there.
-      map.on("click", (e) => {
+      map.on("click", (e: MapMouseEvent) => {
         if (!pinPlacingMode.value) return;
         const id = addPin(e.lngLat.lng, e.lngLat.lat);
         pinPlacingMode.value = false;
