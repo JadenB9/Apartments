@@ -9,6 +9,7 @@ import type {
   Town,
 } from "./types";
 import { buildApartmentLinks } from "./links";
+import dataFiles from "virtual:data-files";
 import {
   apartments,
   categoriesMeta,
@@ -18,8 +19,15 @@ import {
 
 const base = import.meta.env.BASE_URL || "/";
 
+// URL of a baked data file. The build renames them with a content hash (see
+// hashedPublicDir in vite.config.ts); in dev they're served from public/ as is.
+export function dataUrl(file: string): string {
+  const key = `data/${file}`;
+  return `${base}${dataFiles[key] ?? key}`;
+}
+
 async function getJSON<T>(path: string): Promise<T> {
-  const res = await fetch(`${base}data/${path}`);
+  const res = await fetch(dataUrl(path));
   if (!res.ok) throw new Error(`Failed to load ${path}: ${res.status}`);
   return (await res.json()) as T;
 }

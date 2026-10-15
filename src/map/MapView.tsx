@@ -53,7 +53,7 @@ import {
   towns,
   viewportBounds,
 } from "../store";
-import { loadCore, loadCategory } from "../data/loader";
+import { dataUrl, loadCore, loadCategory } from "../data/loader";
 import { googleMapsLink } from "../data/links";
 import { CATEGORIES, CATEGORY_BY_ID } from "../data/taxonomy";
 import { FORT_MEADE_CENTER, MAP_BOUNDS, MAP_CENTER, INITIAL_ZOOM } from "../data/config";
@@ -68,9 +68,11 @@ const CATEGORY_IDS: CategoryId[] = CATEGORIES.map((c) => c.id);
 const ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services";
 const BASEMAP_STYLE: StyleSpecification = {
   version: 8,
-  // Keyless public glyph endpoint so our symbol layers (town labels, the Fort
-  // Meade label, cluster counts) can render text over the raster basemap.
-  glyphs: "https://fonts.openmaptiles.org/{fontstack}/{range}.pbf",
+  // Glyphs for the symbol layers (town labels, the Fort Meade label, cluster
+  // counts) are served with the app from public/glyphs — the Latin ranges of
+  // Open Sans Bold, originally from fonts.openmaptiles.org — so labels don't
+  // depend on a third-party server being up.
+  glyphs: `${import.meta.env.BASE_URL || "/"}glyphs/{fontstack}/{range}.pbf`,
   sources: {
     imagery: {
       type: "raster",
@@ -101,9 +103,8 @@ const BASEMAP_STYLE: StyleSpecification = {
   ],
 };
 
-// Single font (no comma-joined composite) the openmaptiles glyph server serves
-// as a clean SDF PBF.
-const LABEL_FONT = ["Open Sans Bold"];
+// Single font (no comma-joined composite); matches the folder in public/glyphs.
+const LABEL_FONT = ["open-sans-bold"];
 
 // Distinct dot color for bookmarked apartments (vs the orange default).
 const BOOKMARK_COLOR = "#1971c2";
@@ -395,9 +396,8 @@ export function MapView() {
     void loadCore();
     // The overlay outlines don't depend on the basemap either, so start
     // fetching them now rather than after the style is up.
-    const base = import.meta.env.BASE_URL || "/";
     const getOverlay = (file: string) =>
-      fetch(`${base}data/${file}`)
+      fetch(dataUrl(file))
         .then((r) => (r.ok ? r.json() : null))
         .catch(() => null);
     const fortMeadeReq = getOverlay("fort-meade.json") as Promise<GeoJSON.Feature | null>;
