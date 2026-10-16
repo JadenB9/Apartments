@@ -1,4 +1,4 @@
-# BW Corridor Map 🗺️
+# BW Corridor Map
 
 A fast, lightweight web app mapping **the Baltimore–Washington corridor** — the
 area *between* Baltimore City and Washington, DC (Columbia, Laurel, Jessup,
@@ -8,18 +8,33 @@ It plots **every apartment building** as a clickable tile (each links out to
 Google Maps, Apartments.com, and Zillow), plus **food, shopping, and
 entertainment**, broken down into categories and subcategories you can toggle on
 the map. Search finds any town or complex, the list sorts by area, name or
-distance to Fort Meade, and bookmarks/custom pins are saved in the browser.
-Light and dark themes follow j4den.com's saved choice.
+distance, and bookmarks/custom pins are saved in the browser.
+Light and dark themes follow j4den.com's saved choice, with a toggle in the header.
+
+Things worth knowing about:
+
+- **Share links.** The Share button copies a URL that holds the map view, the
+  selected areas, the nearby focus and radius, the commute radius and the open
+  popup, so a pasted link lands on the same picture (`src/urlState.ts`).
+- **Commute distance.** Measure every apartment to Fort Meade or to any pin you
+  dropped, and limit the list and map to apartments within N miles.
+- **Compare.** Mark two apartments and a side-by-side panel shows distances,
+  nearby food/shopping/fun counts and links.
+- **Keyboard.** Arrow keys move between tiles and nearby results, Enter opens a
+  popup, Escape closes it. On phones the bar between map and list drags to
+  resize the split.
 
 Live at **https://j4den.com/apartments/**.
 
 ## Stack (built for speed)
 
-- **Bun** + **Vite** + **TypeScript** + **Preact** (~15 kB gzipped app bundle)
+- **Bun** + **Vite** + **TypeScript** + **Preact** (~30 kB gzipped app bundle, MapLibre is a separate chunk)
 - **MapLibre GL JS** with native marker **clustering** (handles thousands of points)
 - **@preact/signals** for zero-boilerplate shared state
 - **Pre-baked static JSON** — the running app makes **zero external data API
-  calls**, so it loads instantly. Assets are pre-compressed (gzip + brotli).
+  calls**, so it loads instantly. Assets are pre-compressed (gzip + brotli), and
+  the data files get a content hash in their names so they can be cached forever.
+  Label fonts (glyphs) are served from `public/glyphs/`, not a third party.
 
 ## Quick start
 
@@ -66,12 +81,8 @@ into `public/data/*.json` at build time:
 bun run fetch-data   # queries Overpass, regenerates public/data/*.json
 ```
 
-> ⚠️ **`fetch-data` needs outbound access to `overpass-api.de`.** Some sandboxed
-> environments (including Claude Code on the web with a restrictive network
-> policy) **block Overpass by egress policy**, so the fetch fails there with a
-> `403 host not permitted`. Run it on a machine/network where Overpass is
-> reachable, or relax the environment's network policy. See
-> https://code.claude.com/docs/en/claude-code-on-the-web for network policies.
+> `fetch-data` needs outbound access to `overpass-api.de`. If Overpass is
+> blocked on your network the fetch fails; run it somewhere it is reachable.
 
 ### Seed data (offline demo only)
 
@@ -88,10 +99,12 @@ data.
 - `src/data/loader.ts` — loads apartments/towns/counts eagerly; lazy-loads
   food/shopping/entertainment GeoJSON the first time their layer is enabled.
 - `src/store.ts` — signals shared by the map and the panels (filters, search,
-  selection, viewport, map actions).
+  selection, viewport, commute point, compare, map actions).
+- `src/urlState.ts` — keeps the URL hash in step with that state and restores it
+  on load.
 - `src/map/MapView.tsx` — MapLibre map, clustered layers, apartment popups.
 - `src/components/` — `SearchBox`, `Sidebar` (category tree), `TownsPanel`,
-  `ApartmentTiles`.
+  `ApartmentTiles`, `ComparePanel`.
 
 ### Basemap
 
