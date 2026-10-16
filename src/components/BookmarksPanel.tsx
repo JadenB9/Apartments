@@ -1,7 +1,8 @@
 import { useState } from "preact/hooks";
 import {
   bookmarkedApartments,
-  distanceToFortMeadeMi,
+  commutePoint,
+  distanceToCommuteMi,
   mapActions,
   selectedPlaceId,
   toggleBookmark,
@@ -13,6 +14,7 @@ import {
 export function BookmarksPanel() {
   const [open, setOpen] = useState(true);
   const list = bookmarkedApartments.value; // subscribe
+  const commute = commutePoint.value; // subscribe
 
   if (list.length === 0) return null;
 
@@ -46,7 +48,7 @@ export function BookmarksPanel() {
                 <span class="bm-name-text">{apt.name || "Unnamed"}</span>
                 <span class="bm-meta">
                   {apt.town ? `${apt.town} · ` : ""}
-                  {distanceToFortMeadeMi(apt.lat, apt.lng).toFixed(1)} mi to Ft. Meade
+                  {distanceToCommuteMi(apt.lat, apt.lng).toFixed(1)} mi to {commute.name}
                 </span>
               </button>
               <button

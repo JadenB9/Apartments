@@ -42,6 +42,18 @@ export function NearbyPanel() {
 
   const catCount = (c: CategoryId) => all.filter((p) => p.category === c).length;
 
+  // Up/Down arrows walk the result rows from the keyboard.
+  const onListKey = (e: KeyboardEvent) => {
+    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+    const rows = [...(e.currentTarget as HTMLElement).querySelectorAll<HTMLButtonElement>(".nb-row")];
+    const i = rows.indexOf(e.target as HTMLButtonElement);
+    if (i < 0) return;
+    e.preventDefault();
+    const j = e.key === "ArrowDown" ? Math.min(i + 1, rows.length - 1) : Math.max(i - 1, 0);
+    rows[j].focus();
+    rows[j].scrollIntoView({ block: "nearest" });
+  };
+
   return (
     <section class="nb-panel">
       <div class="nb-head">
@@ -102,7 +114,7 @@ export function NearbyPanel() {
       {list.length === 0 ? (
         <div class="nb-empty">Nothing of that type in range. Widen the radius.</div>
       ) : (
-        <div class="nb-list">
+        <div class="nb-list" onKeyDown={onListKey}>
           {list.slice(0, 200).map((p) => (
             <button
               key={p.id}

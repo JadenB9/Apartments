@@ -34,10 +34,13 @@ import {
   bookmarks,
   categoryData,
   clearNearby,
+  commuteMaxMi,
+  commutePoint,
   customPins,
-  distanceToFortMeadeMi,
+  distanceToCommuteMi,
   enabledCategories,
   isBookmarked,
+  isCompared,
   mapActions,
   milesBetween,
   nearbyFocus,
@@ -47,11 +50,14 @@ import {
   selectedCountyNames,
   selectedPlaceId,
   selectedTowns,
+  setCommutePoint,
   setTownsSelected,
   showNearby,
   toggleBookmark,
+  toggleCompare,
   towns,
   viewportBounds,
+  withinCommute,
 } from "../store";
 import { dataUrl, loadCore, loadCategory } from "../data/loader";
 import { googleMapsLink } from "../data/links";
@@ -125,14 +131,15 @@ function bookmarkRadiusExpr(ids: string[]): ExpressionSpecification {
 
 const EMPTY_FC: GeoJSON.FeatureCollection = { type: "FeatureCollection", features: [] };
 
-// Apartments limited to the currently selected towns (empty when none selected).
+// Apartments limited to the currently selected towns (empty when none
+// selected) and, when one is set, the commute radius.
 function selectedApartmentFC(): GeoJSON.FeatureCollection {
   const fc = categoryData.value.apartments;
   const sel = selectedTowns.value;
   if (!fc || sel.size === 0) return EMPTY_FC;
   const features = fc.features.filter((f) => {
     const t = f.properties.town;
-    return !!t && sel.has(t);
+    return !!t && sel.has(t) && withinCommute(f.properties);
   });
   return { type: "FeatureCollection", features: features as unknown as GeoJSON.Feature[] };
 }
@@ -243,6 +250,28 @@ function ensurePopupStyles(): void {
 }
 .mv-popup .mv-nearby:hover { background: var(--nearby-hover); }
 .mv-popup .mv-nearby.on { color: #fff; background: #2b8a3e; border-color: #2b8a3e; }
+.mv-popup .mv-cmp {
+  padding: 5px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent);
+  background: var(--accent-soft);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.mv-popup .mv-cmp:hover { border-color: var(--accent); }
+.mv-popup .mv-cmp.on { color: #fff; background: var(--accent); border-color: var(--accent); }
+.mv-popup .mv-commute {
+  padding: 5px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--pin);
+  background: var(--pin-chip);
+  border: 1px solid var(--pin-line);
+  border-radius: 6px;
+}
+.mv-popup .mv-commute:hover { border-color: var(--pin-strong); }
+.mv-popup .mv-commute.on { color: #fff; background: var(--pin-strong); border-color: var(--pin-strong); }
 .mv-popup .mv-pin-remove {
   margin-top: 4px;
   padding: 5px 10px;
@@ -304,6 +333,14 @@ function pointLayerId(cat: CategoryId): string {
   return `${cat}-points`;
 }
 
+// The "Food & fun nearby" toggle, shared by apartment and pin popups.
+function nearbyButton(id: string, name: string, lng: number, lat: number): string {
+  const on = nearbyFocus.value?.id === id;
+  return `<button type="button" class="mv-nearby${on ? " on" : ""}" data-id="${esc(id)}" data-name="${esc(
+    name,
+  )}" data-lng="${lng}" data-lat="${lat}">${on ? "Hide nearby" : "Food & fun nearby"}</button>`;
+}
+
 // Build the popup HTML for a clicked feature.
 function popupHTML(props: PlaceFeature["properties"]): string {
   const name = esc(props.name || "Unnamed");
@@ -316,9 +353,16 @@ function popupHTML(props: PlaceFeature["properties"]): string {
       tagRows.push(`<div>Levels: ${esc(tags.levels || tags["building:levels"])}</div>`);
     }
     if (tags.units) tagRows.push(`<div>Units: ${esc(tags.units)}</div>`);
+    // Distance to the commute point, then to the other pins (a few at most).
+    const commute = commutePoint.value;
     tagRows.push(
-      `<div>${distanceToFortMeadeMi(props.lat, props.lng).toFixed(1)} mi to Fort Meade</div>`,
+      `<div>${distanceToCommuteMi(props.lat, props.lng).toFixed(1)} mi to ${esc(commute.name)}</div>`,
     );
+    for (const p of customPins.value.filter((x) => x.id !== commute.id).slice(0, 3)) {
+      tagRows.push(
+        `<div>${milesBetween(p.lng, p.lat, props.lng, props.lat).toFixed(1)} mi to ${esc(p.name)}</div>`,
+      );
+    }
     const website = safeUrl(tags.website);
     if (website) {
       tagRows.push(
@@ -337,17 +381,16 @@ function popupHTML(props: PlaceFeature["properties"]): string {
     const bmBtn = `<button type="button" class="mv-bm${marked ? " on" : ""}" data-id="${esc(props.id)}">${
       marked ? "★ Bookmarked" : "☆ Bookmark"
     }</button>`;
-    const nearbyOn = nearbyFocus.value?.id === props.id;
-    const nbBtn = `<button type="button" class="mv-nearby${nearbyOn ? " on" : ""}" data-id="${esc(props.id)}" data-name="${esc(
-      props.name || "Apartment",
-    )}" data-lng="${props.lng}" data-lat="${props.lat}">${
-      nearbyOn ? "Hide nearby" : "Food & fun nearby"
+    const nbBtn = nearbyButton(props.id, props.name || "Apartment", props.lng, props.lat);
+    const compared = isCompared(props.id);
+    const cmpBtn = `<button type="button" class="mv-cmp${compared ? " on" : ""}" data-id="${esc(props.id)}" aria-pressed="${compared}">${
+      compared ? "Comparing" : "Compare"
     }</button>`;
     return `<div class="mv-popup">
       <h3>${name}</h3>
       ${where ? `<p class="mv-sub">${where}</p>` : ""}
       ${tagRows.length ? `<div class="mv-tags">${tagRows.join("")}</div>` : ""}
-      <div class="mv-actions">${bmBtn}${nbBtn}</div>
+      <div class="mv-actions">${bmBtn}${nbBtn}${cmpBtn}</div>
       ${linkBtns}
     </div>`;
   }
@@ -421,6 +464,9 @@ export function MapView() {
       minZoom: 9,
       maxBounds,
       attributionControl: { compact: true },
+      // Keeps the view in the URL as "#map=z/lat/lng" so a link reopens the
+      // same spot; urlState.ts adds the rest of the app state next to it.
+      hash: "map",
     });
     mapRef.current = map;
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
@@ -452,9 +498,14 @@ export function MapView() {
 
     const disposers: Array<() => void> = [];
 
-    // Escape backs out of pin-placing mode.
+    // Escape backs out of pin-placing mode, else closes the open popup. Not
+    // while typing: the search box uses Escape to clear itself.
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && pinPlacingMode.value) pinPlacingMode.value = false;
+      if (e.key !== "Escape") return;
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      if (pinPlacingMode.value) pinPlacingMode.value = false;
+      else if (popupRef.current?.isOpen()) popupRef.current.remove();
     };
     window.addEventListener("keydown", onKey);
     disposers.push(() => window.removeEventListener("keydown", onKey));
@@ -605,12 +656,20 @@ export function MapView() {
       openPopupAt(coords, props);
     }
 
-    // Popup for a custom pin (maps link + remove).
+    // Popup for a custom pin: nearby toggle, use it as the commute point,
+    // maps link, remove.
     function openPinPopup(id: string, name: string, coords: [number, number]): void {
       popupRef.current?.remove();
       const gmaps = `https://www.google.com/maps/search/?api=1&query=${coords[1]},${coords[0]}`;
+      const measuring = commutePoint.value.id === id;
       const html = `<div class="mv-popup">
         <h3>${esc(name)}</h3>
+        <div class="mv-actions">
+          ${nearbyButton(id, name, coords[0], coords[1])}
+          <button type="button" class="mv-commute${measuring ? " on" : ""}" aria-pressed="${measuring}">${
+            measuring ? "Measuring from here" : "Measure from here"
+          }</button>
+        </div>
         <div class="mv-links"><a href="${gmaps}" target="_blank" rel="noopener">Open in Google Maps</a></div>
         <button type="button" class="mv-pin-remove" data-id="${esc(id)}">Remove pin</button>
       </div>`;
@@ -622,13 +681,86 @@ export function MapView() {
         .setLngLat(coords)
         .setHTML(html)
         .addTo(map);
-      const rm = popupRef.current.getElement()?.querySelector(".mv-pin-remove");
+      const el = popupRef.current.getElement();
+      wireNearby(el);
+      const cm = el?.querySelector(".mv-commute");
+      if (cm) {
+        cm.addEventListener("click", () => {
+          const on = commutePoint.value.id !== id;
+          setCommutePoint(on ? id : "meade");
+          cm.textContent = on ? "Measuring from here" : "Measure from here";
+          cm.classList.toggle("on", on);
+          cm.setAttribute("aria-pressed", String(on));
+        });
+      }
+      const rm = el?.querySelector(".mv-pin-remove");
       if (rm) {
         rm.addEventListener("click", () => {
           removePin(id);
           popupRef.current?.remove();
         });
       }
+      fitPopup();
+    }
+
+    // Wires the "Food & fun nearby" toggle inside a popup element.
+    function wireNearby(el: HTMLElement | undefined): void {
+      const nb = el?.querySelector(".mv-nearby");
+      if (!nb) return;
+      nb.addEventListener("click", () => {
+        const id = nb.getAttribute("data-id");
+        const nm = nb.getAttribute("data-name") || "Here";
+        const lng = Number(nb.getAttribute("data-lng"));
+        const lat = Number(nb.getAttribute("data-lat"));
+        if (!id || !Number.isFinite(lng) || !Number.isFinite(lat)) return;
+        if (nearbyFocus.value?.id === id) {
+          clearNearby();
+          nb.textContent = "Food & fun nearby";
+          nb.classList.remove("on");
+        } else {
+          showNearby({ id, name: nm, lng, lat });
+          const r = nearbyRadiusMi.value;
+          const dLat = r / 60;
+          const dLng = r / (60 * Math.cos((lat * Math.PI) / 180));
+          map.fitBounds(
+            [
+              [lng - dLng, lat - dLat],
+              [lng + dLng, lat + dLat],
+            ],
+            { padding: 30 },
+          );
+          nb.textContent = "Hide nearby";
+          nb.classList.add("on");
+        }
+      });
+    }
+
+    // Pans the map just enough that the open popup is fully inside it. On a
+    // phone the map is short, so a popup below (or above) the dot used to
+    // run off the edge. Waits for any fly-to to finish first.
+    function fitPopup(): void {
+      const run = () => {
+        const popup = popupRef.current;
+        const el = popup?.getElement();
+        if (!popup || !el || !popup.isOpen()) return;
+        const box = el.getBoundingClientRect();
+        const area = map.getContainer().getBoundingClientRect();
+        const pad = 8;
+        let dx = 0;
+        let dy = 0;
+        if (box.left < area.left + pad) dx = box.left - (area.left + pad);
+        else if (box.right > area.right - pad) dx = box.right - (area.right - pad);
+        if (box.top < area.top + pad) dy = box.top - (area.top + pad);
+        else if (box.bottom > area.bottom - pad) dy = box.bottom - (area.bottom - pad);
+        // Way off screen (a restored link whose view is elsewhere): just go there.
+        if (Math.abs(dx) > area.width || Math.abs(dy) > area.height) {
+          map.easeTo({ center: popup.getLngLat(), duration: 400 });
+        } else if (dx || dy) {
+          map.panBy([dx, dy], { duration: 250 });
+        }
+      };
+      if (map.isMoving()) map.once("moveend", () => requestAnimationFrame(run));
+      else requestAnimationFrame(run);
     }
 
     function openPopupAt(
@@ -659,36 +791,22 @@ export function MapView() {
         });
       }
 
-      // Wire the "nearby within 10 mi" toggle.
-      const nb = el?.querySelector(".mv-nearby");
-      if (nb) {
-        nb.addEventListener("click", () => {
-          const id = nb.getAttribute("data-id");
-          const nm = nb.getAttribute("data-name") || "Apartment";
-          const lng = Number(nb.getAttribute("data-lng"));
-          const lat = Number(nb.getAttribute("data-lat"));
-          if (!id || !Number.isFinite(lng) || !Number.isFinite(lat)) return;
-          if (nearbyFocus.value?.id === id) {
-            clearNearby();
-            nb.textContent = "Food & fun nearby";
-            nb.classList.remove("on");
-          } else {
-            showNearby({ id, name: nm, lng, lat });
-            const r = nearbyRadiusMi.value;
-            const dLat = r / 60;
-            const dLng = r / (60 * Math.cos((lat * Math.PI) / 180));
-            map.fitBounds(
-              [
-                [lng - dLng, lat - dLat],
-                [lng + dLng, lat + dLat],
-              ],
-              { padding: 30 },
-            );
-            nb.textContent = "Hide nearby";
-            nb.classList.add("on");
-          }
+      wireNearby(el);
+
+      // Wire the compare toggle (apartments only).
+      const cmp = el?.querySelector(".mv-cmp");
+      if (cmp) {
+        cmp.addEventListener("click", () => {
+          const id = cmp.getAttribute("data-id");
+          if (!id) return;
+          toggleCompare(id);
+          const on = isCompared(id);
+          cmp.textContent = on ? "Comparing" : "Compare";
+          cmp.classList.toggle("on", on);
+          cmp.setAttribute("aria-pressed", String(on));
         });
       }
+      fitPopup();
     }
 
     // ---- Register map actions for the rest of the app. ----
@@ -706,7 +824,7 @@ export function MapView() {
             { padding: 40 },
           );
         },
-        openPopup(placeId: string) {
+        openPopup(placeId: string, keepView = false) {
           for (const cat of CATEGORY_IDS) {
             const fc = categoryData.value[cat];
             if (!fc) continue;
@@ -714,11 +832,17 @@ export function MapView() {
             if (f) {
               const coords = f.geometry.coordinates as [number, number];
               selectedPlaceId.value = placeId;
-              map.flyTo({ center: coords, zoom: Math.max(map.getZoom(), 16) });
+              if (!keepView) map.flyTo({ center: coords, zoom: Math.max(map.getZoom(), 16) });
               openPopupAt(coords, f.properties);
               return;
             }
           }
+        },
+        closePopup() {
+          popupRef.current?.remove();
+        },
+        resize() {
+          map.resize();
         },
       };
     }
@@ -832,6 +956,29 @@ export function MapView() {
           });
           disposers.push(countyEffect);
       });
+
+      // ---- Commute radius: a ring around the commute point while the
+      // "within N mi" filter is on, so you can see what the list is limited to. ----
+      map.addSource("src-commute-ring", { type: "geojson", data: EMPTY_FC });
+      map.addLayer({
+        id: "commute-ring-fill",
+        type: "fill",
+        source: "src-commute-ring",
+        paint: { "fill-color": "#ffa94d", "fill-opacity": 0.06 },
+      });
+      map.addLayer({
+        id: "commute-ring",
+        type: "line",
+        source: "src-commute-ring",
+        paint: { "line-color": "#ffa94d", "line-width": 2, "line-opacity": 0.9 },
+      });
+      const commuteEffect = effect(() => {
+        const c = commutePoint.value;
+        const r = commuteMaxMi.value;
+        const src = map.getSource("src-commute-ring") as GeoJSONSource | undefined;
+        if (src) src.setData((r > 0 ? circlePolygon(c.lng, c.lat, r) : EMPTY_FC) as GeoJSON.GeoJSON);
+      });
+      disposers.push(commuteEffect);
 
       // ---- Highlight the selected/clicked place so it's obvious when zoomed
       // out (a bright ring that never clusters and always renders). ----

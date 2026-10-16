@@ -230,7 +230,117 @@ export function renamePin(id: string, name: string): void {
 export function removePin(id: string): void {
   customPins.value = customPins.value.filter((p) => p.id !== id);
   persistPins();
+  if (commutePointId.value === id) setCommutePoint("meade");
 }
+
+// ---- Commute point: where "X mi to ..." is measured to ----
+// "meade" is Fort Meade (the default); anything else is a custom pin's id, so
+// you can measure every apartment against work, a gym, a friend's place.
+// commuteMaxMi (0 = any) narrows the apartments on the map and in the list to
+// that radius. Both persist alongside the pins.
+const COMMUTE_KEY = "bw-corridor-commute";
+
+function loadCommute(): { id: string; maxMi: number } {
+  try {
+    const raw = localStorage.getItem(COMMUTE_KEY);
+    if (raw) {
+      const v = JSON.parse(raw) as { id?: unknown; maxMi?: unknown };
+      return {
+        id: typeof v.id === "string" ? v.id : "meade",
+        maxMi: typeof v.maxMi === "number" && v.maxMi > 0 ? v.maxMi : 0,
+      };
+    }
+  } catch {
+    /* ignore */
+  }
+  return { id: "meade", maxMi: 0 };
+}
+
+const savedCommute = loadCommute();
+export const commutePointId = signal<string>(savedCommute.id);
+export const commuteMaxMi = signal<number>(savedCommute.maxMi);
+
+function persistCommute(): void {
+  try {
+    localStorage.setItem(
+      COMMUTE_KEY,
+      JSON.stringify({ id: commutePointId.value, maxMi: commuteMaxMi.value }),
+    );
+  } catch {
+    /* ignore */
+  }
+}
+
+export function setCommutePoint(id: string): void {
+  commutePointId.value = id;
+  persistCommute();
+}
+
+export function setCommuteMaxMi(mi: number): void {
+  commuteMaxMi.value = Number.isFinite(mi) && mi > 0 ? mi : 0;
+  persistCommute();
+}
+
+export interface CommutePoint {
+  id: string;
+  name: string;
+  lng: number;
+  lat: number;
+}
+
+// Falls back to Fort Meade when the chosen pin no longer exists.
+export const commutePoint = computed<CommutePoint>(() => {
+  const id = commutePointId.value;
+  if (id !== "meade") {
+    const pin = customPins.value.find((p) => p.id === id);
+    if (pin) return { id: pin.id, name: pin.name, lng: pin.lng, lat: pin.lat };
+  }
+  return {
+    id: "meade",
+    name: "Fort Meade",
+    lng: FORT_MEADE_CENTER[0],
+    lat: FORT_MEADE_CENTER[1],
+  };
+});
+
+export function distanceToCommuteMi(lat: number, lng: number): number {
+  const c = commutePoint.value;
+  return milesBetween(lng, lat, c.lng, c.lat);
+}
+
+// True when the commute radius is off or the place is inside it.
+export function withinCommute(place: { lat: number; lng: number }): boolean {
+  const max = commuteMaxMi.value;
+  return max <= 0 || distanceToCommuteMi(place.lat, place.lng) <= max;
+}
+
+// ---- Compare: up to two apartments side by side ----
+export const compareIds = signal<string[]>([]);
+
+export function isCompared(id: string): boolean {
+  return compareIds.value.includes(id);
+}
+
+// Adding a third replaces the older of the two.
+export function toggleCompare(id: string): void {
+  const cur = compareIds.value;
+  if (cur.includes(id)) compareIds.value = cur.filter((x) => x !== id);
+  else compareIds.value = [...cur.slice(-1), id];
+}
+
+export function clearCompare(): void {
+  compareIds.value = [];
+}
+
+export const compareApartments = computed<Apartment[]>(() => {
+  const all = apartments.value;
+  const out: Apartment[] = [];
+  for (const id of compareIds.value) {
+    const a = all.find((x) => x.id === id);
+    if (a) out.push(a);
+  }
+  return out;
+});
 
 // Bookmarked apartments (for the sidebar list), regardless of area selection.
 export const bookmarkedApartments = computed<Apartment[]>(() => {
@@ -259,7 +369,10 @@ export const viewportBounds = signal<[number, number, number, number] | null>(nu
 export interface MapActions {
   flyTo: (lng: number, lat: number, zoom?: number) => void;
   fitBounds: (bounds: [number, number, number, number]) => void;
-  openPopup: (placeId: string) => void;
+  // keepView: open the popup where the map already is (restoring a link).
+  openPopup: (placeId: string, keepView?: boolean) => void;
+  closePopup: () => void;
+  resize: () => void;
 }
 export const mapActions = signal<MapActions | null>(null);
 
@@ -297,7 +410,7 @@ export function toggleCategory(category: CategoryId, on: boolean): void {
 }
 
 // Filtered apartment list for the tiles panel: selected areas ∩ search ∩
-// viewport. Nothing selected => empty list.
+// viewport ∩ commute radius. Nothing selected => empty list.
 export const visibleApartments = computed<Apartment[]>(() => {
   const sel = selectedTowns.value;
   if (sel.size === 0) return [];
@@ -305,6 +418,7 @@ export const visibleApartments = computed<Apartment[]>(() => {
   const bounds = viewportBounds.value;
   return apartments.value.filter((a) => {
     if (!a.town || !sel.has(a.town)) return false;
+    if (!withinCommute(a)) return false;
     if (q && !a.name.toLowerCase().includes(q) && !(a.town ?? "").toLowerCase().includes(q)) {
       return false;
     }
