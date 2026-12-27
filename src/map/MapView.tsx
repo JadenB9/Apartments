@@ -22,6 +22,7 @@ import type {
 } from "maplibre-gl";
 import type * as GeoJSON from "geojson";
 import "maplibre-gl/dist/maplibre-gl.css";
+import "./map.css";
 // MapLibre 6 ships its worker as a separate file; Vite bundles it and hands
 // back the URL so the map can spin it up.
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
@@ -197,64 +198,6 @@ const CLUSTER_CFG: Record<CategoryId, { radius: number; maxZoom: number }> = {
   entertainment: { radius: 50, maxZoom: 14 },
 };
 
-const POPUP_STYLE_ID = "mapview-popup-style";
-
-// Inject a small style block so popups and controls follow the app theme.
-function ensurePopupStyles(): void {
-  if (document.getElementById(POPUP_STYLE_ID)) return;
-  const el = document.createElement("style");
-  el.id = POPUP_STYLE_ID;
-  el.textContent = `
-.maplibregl-map { font: inherit; }
-.mv-popup .maplibregl-popup-content {
-  padding: 12px 14px;
-  color: var(--text);
-  font: 15px/1.4 "Atkinson Next", "Segoe UI", system-ui, sans-serif;
-  background: var(--panel);
-  border-radius: 3px;
-  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.5);
-}
-.mv-popup.maplibregl-popup-anchor-top .maplibregl-popup-tip { border-bottom-color: var(--panel); }
-.mv-popup.maplibregl-popup-anchor-bottom .maplibregl-popup-tip { border-top-color: var(--panel); }
-.mv-popup.maplibregl-popup-anchor-left .maplibregl-popup-tip { border-right-color: var(--panel); }
-.mv-popup.maplibregl-popup-anchor-right .maplibregl-popup-tip { border-left-color: var(--panel); }
-.mv-popup .maplibregl-popup-close-button { width: 32px; height: 32px; color: var(--muted); font-size: 20px; }
-.mv-popup h3 { margin: 0; padding-right: 20px; font-size: 16px; line-height: 1.3; }
-.mv-popup .mv-sub { margin: 0; color: var(--muted); }
-.mv-popup .mv-tags { margin: 6px 0 0; }
-.mv-popup .mv-actions { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 0; }
-.mv-popup button.mv-act {
-  padding: 5px 9px;
-  color: var(--text);
-  background: var(--panel);
-  border: 1px solid var(--edge);
-  border-radius: 2px;
-}
-.mv-popup button.mv-act:hover { background: var(--panel-2); }
-.mv-popup button.mv-act[aria-pressed="true"] { color: var(--panel); background: var(--text); border-color: var(--text); }
-.mv-popup .mv-links { display: flex; flex-wrap: wrap; gap: 0 14px; margin: 8px 0 0; }
-.mv-popup .mv-links a { padding: 2px 0; }
-.maplibregl-ctrl-group { background: var(--panel); border-radius: 3px; }
-.maplibregl-ctrl-group button + button { border-top-color: var(--border); }
-.maplibregl-ctrl-group button:hover { background: var(--panel-2); }
-.mv-pin-ctrl button { display: flex; align-items: center; justify-content: center; color: var(--text); }
-.mv-pin-ctrl button[aria-pressed="true"], .mv-pin-ctrl button[aria-pressed="true"]:hover { color: #fff; background: #c2255c; }
-.maplibregl-ctrl.maplibregl-ctrl-attrib { padding: 2px 6px; color: var(--text); font-size: 12px; background: var(--panel); }
-.maplibregl-ctrl-attrib a { color: inherit; text-decoration: underline; }
-[data-theme="dark"] .maplibregl-ctrl button .maplibregl-ctrl-icon { filter: invert(1); }
-@media (max-width: 760px) {
-  .maplibregl-ctrl.maplibregl-ctrl-attrib { font-size: 11px; line-height: 1.35; }
-}
-@media (pointer: coarse) {
-  .maplibregl-ctrl-group button { width: 40px; height: 40px; }
-  .mv-popup .maplibregl-popup-close-button { width: 40px; height: 40px; }
-  .mv-popup button.mv-act { min-height: 40px; }
-  .mv-popup .mv-links a { padding: 9px 0; }
-}
-`;
-  document.head.appendChild(el);
-}
-
 const esc = (s: string): string =>
   s.replace(/[&<>"']/g, (c) =>
     ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!),
@@ -404,7 +347,6 @@ export function MapView() {
 
   useEffect(() => {
     if (!containerRef.current) return;
-    ensurePopupStyles();
 
     // Load core data immediately on mount — independent of the basemap. The
     // side panels (tiles/towns/counts) must work even if map tiles are slow or

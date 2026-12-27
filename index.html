@@ -12,18 +12,8 @@
     <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
     <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#17191b" />
-    <script>
-      // The theme saved by j4den.com wins, else the device setting. It is always
-      // written out, "dark" too: the site's back link falls back to the device
-      // setting when the page doesn't say. Runs before paint so there's no flash.
-      (function () {
-        var saved = null;
-        try { saved = localStorage.getItem("theme"); } catch (e) {}
-        var light = saved ? saved === "light"
-          : matchMedia("(prefers-color-scheme: light)").matches;
-        document.documentElement.setAttribute("data-theme", light ? "light" : "dark");
-      })();
-    </script>
+    <!-- a file, not inline: the site's policy refuses inline scripts -->
+    <script src="/theme.js"></script>
     <link rel="preconnect" href="https://server.arcgisonline.com" />
   </head>
   <body>
