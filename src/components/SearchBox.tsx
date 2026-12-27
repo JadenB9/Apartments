@@ -92,7 +92,7 @@ export function SearchBox() {
         aria-controls="search-results"
         aria-activedescendant={showList ? `search-opt-${active}` : undefined}
         value={q}
-        placeholder="Search apartments or towns…"
+        placeholder="Search apartments or towns"
         onInput={(e) => {
           searchQuery.value = e.currentTarget.value;
           setOpen(true);
@@ -119,15 +119,14 @@ export function SearchBox() {
       />
       {q ? (
         <button
-          class="searchbox-clear"
+          class="txt"
           type="button"
           aria-label="Clear search"
-          title="Clear search"
           onClick={() => {
             searchQuery.value = "";
           }}
         >
-          ✕
+          Clear
         </button>
       ) : null}
       {showList ? (
@@ -148,13 +147,11 @@ export function SearchBox() {
             >
               {r.kind === "town" ? (
                 <>
-                  <span class="search-kind">Town</span>
-                  <span class="search-name">{r.town.name}</span>
-                  <span class="search-meta">{r.town.county ?? ""}</span>
+                  <b class="search-name">{r.town.name}</b>
+                  <span class="search-meta">{r.town.county ?? "Town"}</span>
                 </>
               ) : (
                 <>
-                  <span class="search-kind apt">Apt</span>
                   <span class="search-name">{r.apt.name}</span>
                   <span class="search-meta">{r.apt.town ?? ""}</span>
                 </>
@@ -167,107 +164,6 @@ export function SearchBox() {
           No towns or apartments match.
         </div>
       ) : null}
-      <style>{styles}</style>
     </div>
   );
 }
-
-const styles = `
-.searchbox {
-  position: sticky;
-  top: 0;
-  z-index: 5;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 10px;
-  background: var(--panel);
-  border-bottom: 1px solid var(--border);
-}
-.searchbox-input {
-  flex: 1 1 auto;
-  width: 100%;
-  min-width: 0;
-  padding: 8px 10px;
-  font-size: 13px;
-  color: var(--text);
-  background: var(--panel-2);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  outline: none;
-  -webkit-appearance: none;
-  appearance: none;
-}
-.searchbox-input::-webkit-search-cancel-button { display: none; }
-.searchbox-input::placeholder { color: var(--muted); }
-.searchbox-input:focus { border-color: var(--accent); }
-.searchbox-clear {
-  flex: 0 0 auto;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 26px;
-  height: 26px;
-  padding: 0;
-  font-size: 12px;
-  line-height: 1;
-  color: var(--muted);
-  background: var(--panel-2);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-}
-.searchbox-clear:hover { color: var(--text); border-color: var(--accent); }
-.search-results {
-  position: absolute;
-  top: calc(100% - 4px);
-  left: 10px;
-  right: 10px;
-  margin: 0;
-  padding: 4px 0;
-  list-style: none;
-  max-height: 320px;
-  overflow-y: auto;
-  background: var(--panel);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  box-shadow: 0 8px 24px var(--shadow);
-}
-.search-none { padding: 10px 12px; font-size: 12px; color: var(--muted); }
-.search-opt {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 10px;
-  font-size: 12.5px;
-  cursor: pointer;
-}
-.search-opt.active { background: var(--panel-2); }
-.search-kind {
-  flex: 0 0 auto;
-  min-width: 34px;
-  padding: 1px 5px;
-  font-size: 10px;
-  text-align: center;
-  color: var(--accent);
-  background: var(--accent-soft);
-  border-radius: 4px;
-}
-.search-kind.apt { color: var(--apartments); background: var(--panel-2); }
-.search-name {
-  flex: 1 1 auto;
-  min-width: 0;
-  color: var(--text);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.search-meta {
-  flex: 0 0 auto;
-  max-width: 40%;
-  font-size: 11px;
-  color: var(--muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-`;

@@ -2,7 +2,6 @@ import type { ComponentChildren } from "preact";
 import { useState } from "preact/hooks";
 import type { Apartment } from "../data/types";
 import { loadCategory } from "../data/loader";
-import { CATEGORY_BY_ID } from "../data/taxonomy";
 import type { CategoryId } from "../data/types";
 import {
   categoryData,
@@ -67,28 +66,29 @@ export function ComparePanel() {
     <tr>
       <th scope="row">{label}</th>
       <td>{a ? value(a) : ""}</td>
-      <td>{b ? value(b) : <span class="cmp-empty">—</span>}</td>
+      <td>{b ? value(b) : ""}</td>
     </tr>
   );
 
-  const levels = (apt: Apartment) => apt.tags?.levels || apt.tags?.["building:levels"] || "—";
+  const unknown = <span class="none">not listed</span>;
+  const levels = (apt: Apartment) => apt.tags?.levels || apt.tags?.["building:levels"] || unknown;
   const mi = (n: number) => `${n.toFixed(1)} mi`;
 
   return (
-    <section class="cmp-panel" aria-label="Compare apartments">
-      <div class="cmp-head">
-        <span class="cmp-title">Compare ({list.length}/2)</span>
-        <button class="cmp-clear" type="button" onClick={clearCompare}>
-          Clear
+    <section class="sec">
+      <div class="sec-head">
+        <h2>Compare</h2>
+        <button class="txt" type="button" onClick={clearCompare}>
+          Close
         </button>
       </div>
       {list.length < 2 ? (
-        <div class="cmp-hint">Mark one more apartment to compare it with {a.name}.</div>
+        <p class="hint">Pick “Compare” on one more apartment to set it beside this one.</p>
       ) : null}
       <table class="cmp-table">
         <thead>
           <tr>
-            <th scope="col" class="cmp-corner" />
+            <td />
             {[a, b].map((apt, i) =>
               apt ? (
                 <th scope="col" key={apt.id}>
@@ -96,26 +96,24 @@ export function ComparePanel() {
                     {apt.name || "Unnamed"}
                   </button>
                   <button
-                    class="cmp-remove"
+                    class="txt"
                     type="button"
                     aria-label={`Remove ${apt.name} from compare`}
                     onClick={() => toggleCompare(apt.id)}
                   >
-                    ✕
+                    Remove
                   </button>
                 </th>
               ) : (
-                <th scope="col" key={`empty-${i}`} class="cmp-empty">
-                  pick another
-                </th>
+                <td key={`empty-${i}`} />
               ),
             )}
           </tr>
         </thead>
         <tbody>
-          {row("Area", (apt) => apt.town || "—")}
+          {row("Area", (apt) => apt.town || unknown)}
           {row("Levels", levels)}
-          {row("Units", (apt) => apt.tags?.units || "—")}
+          {row("Units", (apt) => apt.tags?.units || unknown)}
           {row(`To ${commute.name}`, (apt) =>
             mi(milesBetween(apt.lng, apt.lat, commute.lng, commute.lat)),
           )}
@@ -125,73 +123,23 @@ export function ComparePanel() {
             .map((p) => row(`To ${p.name}`, (apt) => mi(milesBetween(apt.lng, apt.lat, p.lng, p.lat))))}
           {nearbyLoaded
             ? NEARBY.map((c) =>
-                row(`${NEARBY_SHORT[c]} within ${radius} mi`, (apt) => (
-                  <span>
-                    <span class="cmp-dot" style={{ background: CATEGORY_BY_ID[c].color }} />
-                    {countNearby(apt, c)}
-                  </span>
-                )),
+                row(`${NEARBY_SHORT[c]} within ${radius} mi`, (apt) => countNearby(apt, c).toLocaleString()),
               )
             : null}
           {row("Links", (apt) => (
-            <span class="cmp-links">
-              <a href={apt.links.googleMaps} target="_blank" rel="noopener noreferrer">Maps</a>
-              <a href={apt.links.apartmentsCom} target="_blank" rel="noopener noreferrer">Apts</a>
+            <>
+              <a href={apt.links.googleMaps} target="_blank" rel="noopener noreferrer">Google Maps</a>
+              <a href={apt.links.apartmentsCom} target="_blank" rel="noopener noreferrer">Apartments.com</a>
               <a href={apt.links.zillow} target="_blank" rel="noopener noreferrer">Zillow</a>
-            </span>
+            </>
           ))}
         </tbody>
       </table>
       {!nearbyLoaded ? (
-        <button class="cmp-load" type="button" disabled={loading} onClick={loadNearby}>
-          {loading ? "Counting…" : `Count food, shops & fun within ${radius} mi`}
+        <button class="txt cmp-load" type="button" disabled={loading} onClick={loadNearby}>
+          {loading ? "Counting…" : `Count food, shops and fun within ${radius} mi`}
         </button>
       ) : null}
-      <style>{styles}</style>
     </section>
   );
 }
-
-const styles = `
-.cmp-panel { border-bottom: 1px solid var(--border); background: var(--accent-soft); }
-.cmp-head { display: flex; align-items: center; gap: 8px; padding: 9px 12px 4px; }
-.cmp-title { flex: 1 1 auto; font-size: 13px; font-weight: 700; color: var(--accent); }
-.cmp-clear {
-  flex: 0 0 auto; padding: 2px 8px; font-size: 11px;
-  color: var(--muted); background: var(--panel); border: 1px solid var(--border); border-radius: 999px;
-}
-.cmp-hint { padding: 0 12px 6px; font-size: 11.5px; color: var(--muted); line-height: 1.4; }
-.cmp-table {
-  width: 100%; border-collapse: collapse; table-layout: fixed;
-  font-size: 11.5px; color: var(--text);
-}
-.cmp-table th, .cmp-table td { padding: 4px 6px; text-align: left; vertical-align: top; border-top: 1px solid var(--border); }
-.cmp-table thead th { border-top: none; }
-.cmp-table tbody th { width: 34%; padding-left: 12px; font-weight: 500; color: var(--muted); }
-.cmp-corner { width: 34%; }
-.cmp-name {
-  display: block; width: 100%; padding: 0; text-align: left;
-  font-size: 12px; font-weight: 600; color: var(--text); background: transparent; border: none;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
-.cmp-name:hover { color: var(--accent); text-decoration: underline; }
-.cmp-remove {
-  padding: 0 4px; font-size: 11px; line-height: 1.4; color: var(--muted);
-  background: transparent; border: none;
-}
-.cmp-remove:hover { color: var(--text); }
-.cmp-empty { color: var(--muted); font-weight: 400; font-style: italic; }
-.cmp-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; vertical-align: middle; }
-.cmp-links { display: flex; flex-wrap: wrap; gap: 4px; }
-.cmp-links a {
-  padding: 1px 6px; font-size: 10.5px; text-decoration: none; color: var(--accent);
-  background: var(--panel); border: 1px solid var(--border); border-radius: 4px;
-}
-.cmp-links a:hover { border-color: var(--accent); }
-.cmp-load {
-  display: block; margin: 6px 12px 10px; padding: 4px 10px; font-size: 11px; font-weight: 600;
-  color: var(--accent); background: var(--panel); border: 1px solid var(--border); border-radius: 999px;
-}
-.cmp-load:hover { border-color: var(--accent); }
-.cmp-load:disabled { opacity: .6; cursor: default; }
-`;

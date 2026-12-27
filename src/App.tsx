@@ -10,7 +10,6 @@ import { Sidebar } from "./components/Sidebar";
 import { ApartmentTiles } from "./components/ApartmentTiles";
 import { mapActions, theme, toggleTheme } from "./store";
 import { copyLink } from "./urlState";
-import { CheckIcon, LinkIcon, MoonIcon, SunIcon } from "./icons";
 
 export function App() {
   const dark = theme.value === "dark"; // subscribe
@@ -21,29 +20,24 @@ export function App() {
         <SplitHandle />
         <header class="app-head">
           <div class="app-head-row">
-            <h1>BW&nbsp;Corridor</h1>
+            <h1>BW Corridor Map</h1>
             <div class="head-btns">
               <ShareButton />
-              <button
-                class="theme-btn"
-                type="button"
-                onClick={toggleTheme}
-                aria-label={dark ? "Switch to light theme" : "Switch to dark theme"}
-                title={dark ? "Light theme" : "Dark theme"}
-              >
-                {dark ? <SunIcon /> : <MoonIcon />}
+              <button class="txt" type="button" onClick={toggleTheme}>
+                {dark ? "Light" : "Dark"}
+                <span class="unseen"> theme</span>
               </button>
             </div>
           </div>
-          <p>Apartments, food, shopping &amp; entertainment between Baltimore and DC.</p>
+          <p>Apartments between Baltimore and Washington, and what is around them.</p>
         </header>
         <SearchBox />
         <div class="panel-scroll">
           <ComparePanel />
           <NearbyPanel />
-          <PinsPanel />
-          <BookmarksPanel />
           <AreaPanel />
+          <BookmarksPanel />
+          <PinsPanel />
           <Sidebar />
           <ApartmentTiles />
         </div>
@@ -51,7 +45,6 @@ export function App() {
       <main class="map-col">
         <MapView />
       </main>
-      <style>{css}</style>
     </>
   );
 }
@@ -62,10 +55,9 @@ function ShareButton() {
   const [copied, setCopied] = useState(false);
   return (
     <button
-      class={copied ? "share-btn on" : "share-btn"}
+      class="txt"
       type="button"
-      title="Copy a link to this view"
-      aria-label="Copy a link to this view"
+      title="Copy a link to what you see now"
       onClick={async () => {
         if (await copyLink()) {
           setCopied(true);
@@ -73,8 +65,7 @@ function ShareButton() {
         }
       }}
     >
-      {copied ? <CheckIcon /> : <LinkIcon />}
-      <span>{copied ? "Copied" : "Share"}</span>
+      {copied ? "Copied" : "Copy link"}
     </button>
   );
 }
@@ -148,89 +139,3 @@ function SplitHandle() {
     </button>
   );
 }
-
-const css = `
-.panel-col {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  background: var(--panel);
-  border-right: 1px solid var(--border);
-  min-height: 0;
-}
-.app-head {
-  padding: 18px 18px 14px;
-  border-bottom: 1px solid var(--border);
-  background:
-    linear-gradient(180deg, var(--head-sheen), transparent 60%),
-    var(--panel);
-}
-.app-head h1 {
-  margin: 0;
-  font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
-  font-size: 23px;
-  font-weight: 600;
-  letter-spacing: .2px;
-  color: var(--text);
-  display: inline-block;
-  border-bottom: 2px solid var(--accent);
-  padding-bottom: 3px;
-}
-.app-head p {
-  margin: 9px 0 0;
-  font-size: 12px;
-  color: var(--muted);
-  line-height: 1.45;
-  max-width: 30ch;
-}
-.app-head-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
-.head-btns { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
-.theme-btn {
-  flex: 0 0 auto;
-  display: inline-flex; align-items: center; justify-content: center;
-  width: 30px; height: 30px; padding: 0;
-  color: var(--muted); background: var(--panel-2);
-  border: 1px solid var(--border); border-radius: 999px;
-}
-.theme-btn:hover { color: var(--text); border-color: var(--accent); }
-.share-btn {
-  display: inline-flex; align-items: center; gap: 5px;
-  height: 30px; padding: 0 11px 0 9px;
-  font-size: 11.5px; font-weight: 600;
-  color: var(--muted); background: var(--panel-2);
-  border: 1px solid var(--border); border-radius: 999px;
-}
-.share-btn:hover { color: var(--text); border-color: var(--accent); }
-.share-btn.on { color: var(--accent); border-color: var(--accent); }
-/* Bottom padding keeps the last tile clear of j4den's back chip. */
-.panel-scroll { flex: 1; overflow-y: auto; min-height: 0; padding-bottom: 52px; }
-.map-col { position: relative; height: 100%; min-width: 0; }
-.map-col > * { position: absolute; inset: 0; }
-.split-handle { display: none; }
-
-@media (max-width: 760px) {
-  #app {
-    --map-h: 45vh;
-    --map-h: 45dvh;
-    grid-template-columns: 1fr;
-    grid-template-rows: var(--map-h) minmax(0, 1fr);
-  }
-  .app-head { padding: 8px 14px 8px; }
-  .app-head h1 { font-size: 19px; }
-  .app-head p { display: none; }
-  .panel-col { order: 2; border-right: none; border-top: 1px solid var(--border); }
-  .map-col { order: 1; }
-  .split-handle {
-    flex: 0 0 auto;
-    display: flex; align-items: center; justify-content: center;
-    width: 100%; height: 22px; padding: 0;
-    background: var(--panel);
-    border: none; border-bottom: 1px solid var(--border);
-    touch-action: none;
-    cursor: row-resize;
-  }
-  .split-pill { width: 44px; height: 4px; border-radius: 2px; background: var(--border); }
-  .split-handle:active .split-pill, .split-handle:focus-visible .split-pill { background: var(--accent); }
-  .split-handle:focus-visible { outline-offset: -2px; }
-}
-`;

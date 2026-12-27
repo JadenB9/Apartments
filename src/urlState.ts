@@ -21,8 +21,6 @@ import {
   nearbyRadiusMi,
   selectedPlaceId,
   selectedTowns,
-  setCommuteMaxMi,
-  setCommutePoint,
   showNearby,
   towns,
 } from "./store";
@@ -92,14 +90,33 @@ function applyParams(): void {
   }
   const within = Number(p.get("within"));
   if (within > 0) {
-    setCommutePoint("meade");
-    setCommuteMaxMi(within);
+    // Set directly, not through setCommutePoint/setCommuteMaxMi: those save,
+    // and opening somebody's link shouldn't replace your own saved choice.
+    commutePointId.value = "meade";
+    commuteMaxMi.value = within;
   }
   const sel = p.get("sel");
   if (sel && apartments.value.some((a) => a.id === sel)) {
     const a = apartments.value.find((x) => x.id === sel)!;
     if (a.town) selectedTowns.value = new Set([...selectedTowns.value, a.town]);
     mapActions.value?.openPopup(sel, true);
+  } else if (sel) {
+    // A restaurant, shop and so on: its file only loads once the link's
+    // "near" or "amen" has switched the category on.
+    pendingSel = sel;
+  }
+}
+
+let pendingSel: string | null = null;
+
+function openPendingSel(): void {
+  const id = pendingSel;
+  if (!id) return;
+  for (const fc of Object.values(categoryData.value)) {
+    if (!fc?.features.some((f) => f.properties.id === id)) continue;
+    pendingSel = null;
+    queueMicrotask(() => mapActions.value?.openPopup(id, true));
+    return;
   }
 }
 
@@ -113,6 +130,7 @@ export function startUrlState(): void {
     applied = true;
     applyParams();
     queueMicrotask(stop);
+    effect(openPendingSel);
     effect(() => {
       const near = nearbyFocus.value;
       const amen = [...activeFilters.value].join(",");

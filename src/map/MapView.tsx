@@ -36,6 +36,7 @@ import {
   clearNearby,
   commuteMaxMi,
   commutePoint,
+  compareIds,
   customPins,
   distanceToCommuteMi,
   enabledCategories,
@@ -85,7 +86,6 @@ const BASEMAP_STYLE: StyleSpecification = {
       tiles: [`${ESRI}/World_Imagery/MapServer/tile/{z}/{y}/{x}`],
       tileSize: 256,
       maxzoom: 19,
-      attribution: "Esri, Maxar, Earthstar Geographics, © OpenStreetMap",
     },
     transportation: {
       type: "raster",
@@ -108,6 +108,16 @@ const BASEMAP_STYLE: StyleSpecification = {
     { id: "places", type: "raster", source: "places" },
   ],
 };
+
+// Esri's and OpenStreetMap's terms ask for these on the map itself, readable
+// without a click. The names are the copyrightText of the three services above.
+const MAP_CREDIT = [
+  'Powered by <a href="https://www.esri.com" target="_blank" rel="noopener">Esri</a>',
+  '<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>',
+  "Imagery: Esri, Vantor, Earthstar Geographics, and the GIS User Community",
+  "Roads and places: Esri, HERE, Garmin",
+  // One string, because MapLibre sorts a list by length.
+].join(" | ");
 
 // Single font (no comma-joined composite); matches the folder in public/glyphs.
 const LABEL_FONT = ["open-sans-bold"];
@@ -195,104 +205,52 @@ function ensurePopupStyles(): void {
   const el = document.createElement("style");
   el.id = POPUP_STYLE_ID;
   el.textContent = `
-.maplibregl-popup.mv-popup .maplibregl-popup-content {
-  background: var(--panel);
+.maplibregl-map { font: inherit; }
+.mv-popup .maplibregl-popup-content {
+  padding: 12px 14px;
   color: var(--text);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 11px 13px;
-  font: 13px/1.4 system-ui, sans-serif;
-  max-width: 260px;
-  box-shadow: 0 8px 24px var(--shadow);
+  font: 15px/1.4 "Atkinson Next", "Segoe UI", system-ui, sans-serif;
+  background: var(--panel);
+  border-radius: 3px;
+  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.5);
 }
-.maplibregl-popup.mv-popup .maplibregl-popup-tip { border-top-color: var(--panel); border-bottom-color: var(--panel); }
-.maplibregl-popup.mv-popup .maplibregl-popup-close-button { color: var(--muted); font-size: 16px; }
-.mv-popup h3 { margin: 0 0 4px; padding-right: 14px; font-size: 14px; color: var(--text); }
-.mv-popup .mv-sub { color: var(--muted); margin: 0 0 6px; font-size: 12px; }
-.mv-popup .mv-tags { margin: 0 0 8px; color: var(--muted); font-size: 12px; }
-.mv-popup .mv-tags div { margin: 1px 0; }
-.mv-popup .mv-links { display: flex; gap: 6px; flex-wrap: wrap; }
-.mv-popup .mv-links a {
-  display: inline-block;
-  padding: 4px 8px;
-  background: var(--panel-2);
-  border: 1px solid var(--border);
-  border-radius: 5px;
-  color: var(--accent);
-  text-decoration: none;
-  font-size: 11px;
-  white-space: nowrap;
+.mv-popup.maplibregl-popup-anchor-top .maplibregl-popup-tip { border-bottom-color: var(--panel); }
+.mv-popup.maplibregl-popup-anchor-bottom .maplibregl-popup-tip { border-top-color: var(--panel); }
+.mv-popup.maplibregl-popup-anchor-left .maplibregl-popup-tip { border-right-color: var(--panel); }
+.mv-popup.maplibregl-popup-anchor-right .maplibregl-popup-tip { border-left-color: var(--panel); }
+.mv-popup .maplibregl-popup-close-button { width: 32px; height: 32px; color: var(--muted); font-size: 20px; }
+.mv-popup h3 { margin: 0; padding-right: 20px; font-size: 16px; line-height: 1.3; }
+.mv-popup .mv-sub { margin: 0; color: var(--muted); }
+.mv-popup .mv-tags { margin: 6px 0 0; }
+.mv-popup .mv-actions { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 0; }
+.mv-popup button.mv-act {
+  padding: 5px 9px;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--edge);
+  border-radius: 2px;
 }
-.mv-popup .mv-links a:hover { border-color: var(--accent); }
-.mv-popup .mv-bm {
-  display: inline-block;
-  margin: 0 0 8px;
-  padding: 5px 10px;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--bookmark);
-  background: var(--bookmark-soft);
-  border: 1px solid var(--bookmark-line);
-  border-radius: 6px;
-}
-.mv-popup .mv-bm:hover { background: var(--bookmark-hover); }
-.mv-popup .mv-bm.on { color: #fff; background: #1971c2; border-color: #1971c2; }
-.mv-popup .mv-actions { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
-.mv-popup .mv-actions .mv-bm { margin: 0; }
-.mv-popup .mv-nearby {
-  padding: 5px 10px;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--nearby);
-  background: var(--nearby-soft);
-  border: 1px solid var(--nearby-line);
-  border-radius: 6px;
-}
-.mv-popup .mv-nearby:hover { background: var(--nearby-hover); }
-.mv-popup .mv-nearby.on { color: #fff; background: #2b8a3e; border-color: #2b8a3e; }
-.mv-popup .mv-cmp {
-  padding: 5px 10px;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--accent);
-  background: var(--accent-soft);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-}
-.mv-popup .mv-cmp:hover { border-color: var(--accent); }
-.mv-popup .mv-cmp.on { color: #fff; background: var(--accent); border-color: var(--accent); }
-.mv-popup .mv-commute {
-  padding: 5px 10px;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--pin);
-  background: var(--pin-chip);
-  border: 1px solid var(--pin-line);
-  border-radius: 6px;
-}
-.mv-popup .mv-commute:hover { border-color: var(--pin-strong); }
-.mv-popup .mv-commute.on { color: #fff; background: var(--pin-strong); border-color: var(--pin-strong); }
-.mv-popup .mv-pin-remove {
-  margin-top: 4px;
-  padding: 5px 10px;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--pin);
-  background: var(--pin-chip);
-  border: 1px solid var(--pin-line);
-  border-radius: 6px;
-}
-.mv-popup .mv-pin-remove:hover { border-color: var(--pin-strong); }
-.mv-pin-ctrl button.active { background: #e64980; }
-.maplibregl-ctrl-group { background: var(--panel); }
+.mv-popup button.mv-act:hover { background: var(--panel-2); }
+.mv-popup button.mv-act[aria-pressed="true"] { color: var(--panel); background: var(--text); border-color: var(--text); }
+.mv-popup .mv-links { display: flex; flex-wrap: wrap; gap: 0 14px; margin: 8px 0 0; }
+.mv-popup .mv-links a { padding: 2px 0; }
+.maplibregl-ctrl-group { background: var(--panel); border-radius: 3px; }
 .maplibregl-ctrl-group button + button { border-top-color: var(--border); }
 .maplibregl-ctrl-group button:hover { background: var(--panel-2); }
 .mv-pin-ctrl button { display: flex; align-items: center; justify-content: center; color: var(--text); }
-.mv-pin-ctrl button.active { color: #fff; }
-.maplibregl-ctrl-attrib { background: var(--panel); color: var(--text); }
-.maplibregl-ctrl-attrib a { color: var(--text); }
-:root:not([data-theme="light"]) .maplibregl-ctrl button .maplibregl-ctrl-icon { filter: invert(1); }
-:root:not([data-theme="light"]) .maplibregl-ctrl-attrib-button { filter: invert(1); }
+.mv-pin-ctrl button[aria-pressed="true"], .mv-pin-ctrl button[aria-pressed="true"]:hover { color: #fff; background: #c2255c; }
+.maplibregl-ctrl.maplibregl-ctrl-attrib { padding: 2px 6px; color: var(--text); font-size: 12px; background: var(--panel); }
+.maplibregl-ctrl-attrib a { color: inherit; text-decoration: underline; }
+[data-theme="dark"] .maplibregl-ctrl button .maplibregl-ctrl-icon { filter: invert(1); }
+@media (max-width: 760px) {
+  .maplibregl-ctrl.maplibregl-ctrl-attrib { font-size: 11px; line-height: 1.35; }
+}
+@media (pointer: coarse) {
+  .maplibregl-ctrl-group button { width: 40px; height: 40px; }
+  .mv-popup .maplibregl-popup-close-button { width: 40px; height: 40px; }
+  .mv-popup button.mv-act { min-height: 40px; }
+  .mv-popup .mv-links a { padding: 9px 0; }
+}
 `;
   document.head.appendChild(el);
 }
@@ -333,12 +291,34 @@ function pointLayerId(cat: CategoryId): string {
   return `${cat}-points`;
 }
 
-// The "Food & fun nearby" toggle, shared by apartment and pin popups.
+// The "Nearby" toggle, shared by apartment and pin popups.
 function nearbyButton(id: string, name: string, lng: number, lat: number): string {
-  const on = nearbyFocus.value?.id === id;
-  return `<button type="button" class="mv-nearby${on ? " on" : ""}" data-id="${esc(id)}" data-name="${esc(
+  return `<button type="button" class="mv-act mv-nearby" data-id="${esc(id)}" data-name="${esc(
     name,
-  )}" data-lng="${lng}" data-lat="${lat}">${on ? "Hide nearby" : "Food & fun nearby"}</button>`;
+  )}" data-lng="${lng}" data-lat="${lat}" title="Food, shops and entertainment around here">Nearby</button>`;
+}
+
+// Presses the popup's toggles in or out to match the state, and keeps a pin's
+// name current. The panel has the same switches, so this also runs when
+// something changes over there.
+function paintToggles(el: HTMLElement | undefined): void {
+  const press = (sel: string, isOn: (id: string) => boolean, words?: [string, string]) => {
+    const b = el?.querySelector<HTMLElement>(sel);
+    if (!b) return;
+    const on = isOn(b.dataset.id ?? "");
+    b.setAttribute("aria-pressed", String(on));
+    if (words) b.textContent = words[on ? 1 : 0];
+  };
+  const title = el?.querySelector<HTMLElement>("h3[data-pin]");
+  const pin = title && customPins.value.find((p) => p.id === title.dataset.pin);
+  if (pin) {
+    title.textContent = pin.name;
+    el?.querySelector(".mv-nearby")?.setAttribute("data-name", pin.name);
+  }
+  press(".mv-bm", isBookmarked, ["Bookmark", "Bookmarked"]);
+  press(".mv-cmp", isCompared, ["Compare", "Comparing"]);
+  press(".mv-nearby", (id) => nearbyFocus.value?.id === id);
+  press(".mv-commute", (id) => commutePoint.value.id === id, ["Measure from here", "Measuring from here"]);
 }
 
 // Build the popup HTML for a clicked feature.
@@ -366,7 +346,7 @@ function popupHTML(props: PlaceFeature["properties"]): string {
     const website = safeUrl(tags.website);
     if (website) {
       tagRows.push(
-        `<div>Website: <a href="${esc(website)}" target="_blank" rel="noopener">link</a></div>`,
+        `<div><a href="${esc(website)}" target="_blank" rel="noopener">Website</a></div>`,
       );
     }
     const links = props.links;
@@ -377,16 +357,10 @@ function popupHTML(props: PlaceFeature["properties"]): string {
           <a href="${esc(links.zillow)}" target="_blank" rel="noopener">Zillow</a>
         </div>`
       : "";
-    const marked = isBookmarked(props.id);
-    const bmBtn = `<button type="button" class="mv-bm${marked ? " on" : ""}" data-id="${esc(props.id)}">${
-      marked ? "★ Bookmarked" : "☆ Bookmark"
-    }</button>`;
+    const bmBtn = `<button type="button" class="mv-act mv-bm" data-id="${esc(props.id)}"></button>`;
     const nbBtn = nearbyButton(props.id, props.name || "Apartment", props.lng, props.lat);
-    const compared = isCompared(props.id);
-    const cmpBtn = `<button type="button" class="mv-cmp${compared ? " on" : ""}" data-id="${esc(props.id)}" aria-pressed="${compared}">${
-      compared ? "Comparing" : "Compare"
-    }</button>`;
-    return `<div class="mv-popup">
+    const cmpBtn = `<button type="button" class="mv-act mv-cmp" data-id="${esc(props.id)}"></button>`;
+    return `<div>
       <h3>${name}</h3>
       ${where ? `<p class="mv-sub">${where}</p>` : ""}
       ${tagRows.length ? `<div class="mv-tags">${tagRows.join("")}</div>` : ""}
@@ -410,7 +384,7 @@ function popupHTML(props: PlaceFeature["properties"]): string {
     const tel = tags.phone.split(";")[0].replace(/[^\d+]/g, "");
     details.push(`<div>Phone: <a href="tel:${esc(tel)}">${esc(tags.phone.split(";")[0])}</a></div>`);
   }
-  return `<div class="mv-popup">
+  return `<div>
     <h3>${name}</h3>
     <p class="mv-sub">${esc(subLabel)}</p>
     ${details.length ? `<div class="mv-tags">${details.join("")}</div>` : ""}
@@ -463,7 +437,7 @@ export function MapView() {
       zoom: INITIAL_ZOOM,
       minZoom: 9,
       maxBounds,
-      attributionControl: { compact: true },
+      attributionControl: { compact: false, customAttribution: MAP_CREDIT },
       // Keeps the view in the URL as "#map=z/lat/lng" so a link reopens the
       // same spot; urlState.ts adds the rest of the app state next to it.
       hash: "map",
@@ -606,10 +580,10 @@ export function MapView() {
 
     // ---- Pointer cursor over interactive layers. ----
     function onEnter(): void {
-      map.getCanvas().style.cursor = "pointer";
+      if (!pinPlacingMode.value) map.getCanvas().style.cursor = "pointer";
     }
     function onLeave(): void {
-      map.getCanvas().style.cursor = "";
+      if (!pinPlacingMode.value) map.getCanvas().style.cursor = "";
     }
 
     // ---- Cluster click: zoom to expansion zoom. ----
@@ -659,51 +633,65 @@ export function MapView() {
     // Popup for a custom pin: nearby toggle, use it as the commute point,
     // maps link, remove.
     function openPinPopup(id: string, name: string, coords: [number, number]): void {
-      popupRef.current?.remove();
       const gmaps = `https://www.google.com/maps/search/?api=1&query=${coords[1]},${coords[0]}`;
-      const measuring = commutePoint.value.id === id;
-      const html = `<div class="mv-popup">
-        <h3>${esc(name)}</h3>
+      const el = showPopup(
+        coords,
+        `<div>
+        <h3 data-pin="${esc(id)}">${esc(name)}</h3>
         <div class="mv-actions">
           ${nearbyButton(id, name, coords[0], coords[1])}
-          <button type="button" class="mv-commute${measuring ? " on" : ""}" aria-pressed="${measuring}">${
-            measuring ? "Measuring from here" : "Measure from here"
-          }</button>
+          <button type="button" class="mv-act mv-commute" data-id="${esc(id)}"></button>
+          <button type="button" class="mv-act mv-pin-remove">Remove pin</button>
         </div>
-        <div class="mv-links"><a href="${gmaps}" target="_blank" rel="noopener">Open in Google Maps</a></div>
-        <button type="button" class="mv-pin-remove" data-id="${esc(id)}">Remove pin</button>
-      </div>`;
-      popupRef.current = new maplibregl.Popup({
+        <div class="mv-links"><a href="${gmaps}" target="_blank" rel="noopener">Google Maps</a></div>
+      </div>`,
+      );
+      el?.querySelector(".mv-commute")?.addEventListener("click", () => {
+        setCommutePoint(commutePoint.value.id === id ? "meade" : id);
+      });
+      el?.querySelector(".mv-pin-remove")?.addEventListener("click", () => {
+        removePin(id);
+        popupRef.current?.remove();
+      });
+    }
+
+    // Puts up a popup in place of the open one, with its toggles set and the
+    // nearby one wired.
+    function showPopup(coords: [number, number], html: string): HTMLElement | undefined {
+      const old = popupRef.current;
+      popupRef.current = null;
+      old?.remove();
+      const popup = new maplibregl.Popup({
         className: "mv-popup",
         closeButton: true,
-        maxWidth: "260px",
+        maxWidth: "304px",
       })
         .setLngLat(coords)
         .setHTML(html)
         .addTo(map);
-      const el = popupRef.current.getElement();
+      popupRef.current = popup;
+      // Closing it lets go of the place too, else a copied link would open the
+      // popup again. Not when another one is replacing it (see above).
+      popup.on("close", () => {
+        if (popupRef.current !== popup) return;
+        popupRef.current = null;
+        selectedPlaceId.value = null;
+      });
+      const el = popup.getElement();
+      paintToggles(el);
       wireNearby(el);
-      const cm = el?.querySelector(".mv-commute");
-      if (cm) {
-        cm.addEventListener("click", () => {
-          const on = commutePoint.value.id !== id;
-          setCommutePoint(on ? id : "meade");
-          cm.textContent = on ? "Measuring from here" : "Measure from here";
-          cm.classList.toggle("on", on);
-          cm.setAttribute("aria-pressed", String(on));
-        });
-      }
-      const rm = el?.querySelector(".mv-pin-remove");
-      if (rm) {
-        rm.addEventListener("click", () => {
-          removePin(id);
-          popupRef.current?.remove();
-        });
-      }
       fitPopup();
+      return el;
     }
 
-    // Wires the "Food & fun nearby" toggle inside a popup element.
+    disposers.push(
+      effect(() => {
+        void [bookmarks.value, compareIds.value, nearbyFocus.value, commutePoint.value, customPins.value];
+        paintToggles(popupRef.current?.getElement());
+      }),
+    );
+
+    // Wires the "Nearby" toggle inside a popup element.
     function wireNearby(el: HTMLElement | undefined): void {
       const nb = el?.querySelector(".mv-nearby");
       if (!nb) return;
@@ -715,8 +703,6 @@ export function MapView() {
         if (!id || !Number.isFinite(lng) || !Number.isFinite(lat)) return;
         if (nearbyFocus.value?.id === id) {
           clearNearby();
-          nb.textContent = "Food & fun nearby";
-          nb.classList.remove("on");
         } else {
           showNearby({ id, name: nm, lng, lat });
           const r = nearbyRadiusMi.value;
@@ -729,8 +715,6 @@ export function MapView() {
             ],
             { padding: 30 },
           );
-          nb.textContent = "Hide nearby";
-          nb.classList.add("on");
         }
       });
     }
@@ -745,13 +729,16 @@ export function MapView() {
         if (!popup || !el || !popup.isOpen()) return;
         const box = el.getBoundingClientRect();
         const area = map.getContainer().getBoundingClientRect();
+        // The credit line lies over the bottom of the map.
+        const credit = map.getContainer().querySelector(".maplibregl-ctrl-attrib");
+        const bottom = area.bottom - (credit?.clientHeight ?? 0);
         const pad = 8;
         let dx = 0;
         let dy = 0;
         if (box.left < area.left + pad) dx = box.left - (area.left + pad);
         else if (box.right > area.right - pad) dx = box.right - (area.right - pad);
         if (box.top < area.top + pad) dy = box.top - (area.top + pad);
-        else if (box.bottom > area.bottom - pad) dy = box.bottom - (area.bottom - pad);
+        else if (box.bottom > bottom - pad) dy = box.bottom - (bottom - pad);
         // Way off screen (a restored link whose view is elsewhere): just go there.
         if (Math.abs(dx) > area.width || Math.abs(dy) > area.height) {
           map.easeTo({ center: popup.getLngLat(), duration: 400 });
@@ -767,46 +754,10 @@ export function MapView() {
       coords: [number, number],
       props: PlaceFeature["properties"],
     ): void {
-      popupRef.current?.remove();
-      popupRef.current = new maplibregl.Popup({
-        className: "mv-popup",
-        closeButton: true,
-        maxWidth: "280px",
-      })
-        .setLngLat(coords)
-        .setHTML(popupHTML(props))
-        .addTo(map);
-
-      // Wire the in-popup bookmark toggle (apartments only).
-      const el = popupRef.current.getElement();
-      const btn = el?.querySelector(".mv-bm");
-      if (btn) {
-        btn.addEventListener("click", () => {
-          const id = btn.getAttribute("data-id");
-          if (!id) return;
-          toggleBookmark(id);
-          const on = isBookmarked(id);
-          btn.textContent = on ? "★ Bookmarked" : "☆ Bookmark";
-          btn.classList.toggle("on", on);
-        });
-      }
-
-      wireNearby(el);
-
-      // Wire the compare toggle (apartments only).
-      const cmp = el?.querySelector(".mv-cmp");
-      if (cmp) {
-        cmp.addEventListener("click", () => {
-          const id = cmp.getAttribute("data-id");
-          if (!id) return;
-          toggleCompare(id);
-          const on = isCompared(id);
-          cmp.textContent = on ? "Comparing" : "Compare";
-          cmp.classList.toggle("on", on);
-          cmp.setAttribute("aria-pressed", String(on));
-        });
-      }
-      fitPopup();
+      const el = showPopup(coords, popupHTML(props));
+      // Only apartments have these two.
+      el?.querySelector(".mv-bm")?.addEventListener("click", () => toggleBookmark(props.id));
+      el?.querySelector(".mv-cmp")?.addEventListener("click", () => toggleCompare(props.id));
     }
 
     // ---- Register map actions for the rest of the app. ----
@@ -821,7 +772,7 @@ export function MapView() {
               [b[0], b[1]],
               [b[2], b[3]],
             ],
-            { padding: 40 },
+            { padding: 40, maxZoom: 15 },
           );
         },
         openPopup(placeId: string, keepView = false) {
@@ -1109,7 +1060,6 @@ export function MapView() {
         const on = pinPlacingMode.value;
         map.getCanvas().style.cursor = on ? "crosshair" : "";
         if (pinBtnRef) {
-          pinBtnRef.classList.toggle("active", on);
           pinBtnRef.setAttribute("aria-pressed", String(on));
         }
       });
@@ -1258,8 +1208,9 @@ export function MapView() {
     // ---- Cleanup. ----
     return () => {
       for (const dispose of disposers) dispose();
-      popupRef.current?.remove();
+      const open = popupRef.current;
       popupRef.current = null;
+      open?.remove();
       if (mapActions.value) mapActions.value = null;
       map.remove();
       mapRef.current = null;

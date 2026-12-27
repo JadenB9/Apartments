@@ -4,7 +4,7 @@ A fast, lightweight web app mapping **the Baltimore–Washington corridor** — 
 area *between* Baltimore City and Washington, DC (Columbia, Laurel, Jessup,
 Odenton, Hanover, Glen Burnie, Bowie, Annapolis, and ~20 more towns).
 
-It plots **every apartment building** as a clickable tile (each links out to
+It plots **every apartment building** as a clickable row (each links out to
 Google Maps, Apartments.com, and Zillow), plus **food, shopping, and
 entertainment**, broken down into categories and subcategories you can toggle on
 the map. Search finds any town or complex, the list sorts by area, name or
@@ -13,14 +13,14 @@ Light and dark themes follow j4den.com's saved choice, with a toggle in the head
 
 Things worth knowing about:
 
-- **Share links.** The Share button copies a URL that holds the map view, the
+- **Share links.** "Copy link" copies a URL that holds the map view, the
   selected areas, the nearby focus and radius, the commute radius and the open
   popup, so a pasted link lands on the same picture (`src/urlState.ts`).
 - **Commute distance.** Measure every apartment to Fort Meade or to any pin you
   dropped, and limit the list and map to apartments within N miles.
 - **Compare.** Mark two apartments and a side-by-side panel shows distances,
   nearby food/shopping/fun counts and links.
-- **Keyboard.** Arrow keys move between tiles and nearby results, Enter opens a
+- **Keyboard.** Arrow keys move through the list and the nearby results, Enter opens a
   popup, Escape closes it. On phones the bar between map and list drags to
   resize the split.
 
@@ -103,12 +103,16 @@ data.
 - `src/urlState.ts` — keeps the URL hash in step with that state and restores it
   on load.
 - `src/map/MapView.tsx` — MapLibre map, clustered layers, apartment popups.
-- `src/components/` — `SearchBox`, `Sidebar` (category tree), `TownsPanel`,
-  `ApartmentTiles`, `ComparePanel`.
+- `src/components/` — `SearchBox`, `AreaPanel` (counties and towns), `Sidebar`
+  (category tree), `PinsPanel`, `BookmarksPanel`, `NearbyPanel`, `ComparePanel`,
+  `ApartmentTiles` (the list). Their styles are all in `src/panel.css`, the
+  colours and the font in `src/styles.css`.
 
 ### Basemap
 
-Uses keyless Esri World Imagery (satellite) with Esri road/label overlays. For
+Uses keyless Esri World Imagery (satellite) with Esri road/label overlays. The
+credit line on the map is required by Esri and OpenStreetMap: keep it visible
+and uncollapsed. For
 maximum speed/offline use,
 swap in a self-hosted **Protomaps `.pmtiles`** regional extract (see the comment
 at the top of `src/map/MapView.tsx`).

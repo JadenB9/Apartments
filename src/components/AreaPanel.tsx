@@ -11,6 +11,9 @@ import {
   toggleTown,
   townsByCounty,
   townsWithApartments,
+  visibleApartments,
+  pickedApartments,
+  showPicked,
 } from "../store";
 
 // Towns with fewer apartments than this are folded into one "Other" row per
@@ -43,20 +46,44 @@ export function AreaPanel() {
 
   const allTowns = townsWithApartments.value;
   const allSelected = allTowns.length > 0 && allTowns.every((t) => selected.has(t));
+  const picked = pickedApartments.value.length; // subscribe
+  const inView = visibleApartments.value.length; // subscribe
   const totalApts = [...counts.values()].reduce((s, c) => s + c, 0);
 
   return (
-    <section class="area">
-      <div class="area-head">
-        <span class="area-title">Apartments by area</span>
+    <section class="sec">
+      <div class="sec-head">
+        <h2>Apartments by area</h2>
         {selected.size > 0 ? (
-          <button class="area-clear" type="button" onClick={clearSelectedTowns}>
-            Clear ({selected.size})
+          <button class="txt" type="button" onClick={clearSelectedTowns}>
+            Clear
           </button>
         ) : null}
       </div>
+      {selected.size === 0 ? (
+        <p class="hint">Pick a county or a town to see its apartments on the map and in a list.</p>
+      ) : (
+        // The list is the last thing in the panel, often below the fold, and on
+        // a phone the area picked is often outside the small map.
+        <p class="hint">
+          {inView.toLocaleString()} of {picked.toLocaleString()} on this part of the map.{" "}
+          {inView > 0 ? (
+            <button
+              class="txt"
+              type="button"
+              onClick={() => document.getElementById("apt-list")?.scrollIntoView({ block: "start" })}
+            >
+              Go to the list
+            </button>
+          ) : picked > 0 ? (
+            <button class="txt" type="button" onClick={showPicked}>
+              Show them
+            </button>
+          ) : null}
+        </p>
+      )}
 
-      <label class="area-all">
+      <label class="row">
         <input
           type="checkbox"
           checked={allSelected}
@@ -67,55 +94,43 @@ export function AreaPanel() {
           }}
           onChange={() => (allSelected ? clearSelectedTowns() : selectAllTowns())}
         />
-        <span>All areas</span>
-        <span class="chip">{totalApts}</span>
+        <span class="name">All areas</span>
+        <span class="n">{totalApts.toLocaleString()}</span>
       </label>
-
-      {selected.size === 0 ? (
-        <div class="area-hint">
-          Pick a county or individual towns to place their apartments on the map.
-        </div>
-      ) : null}
 
       {counties.map(({ county, towns, total, selCount }) => {
         const open = !!expanded[county];
         const all = selCount === towns.length && towns.length > 0;
         const some = selCount > 0 && !all;
         return (
-          <div class="area-county" key={county}>
-            <div class="area-county-head">
+          <div key={county}>
+            <div class="row">
+              <label class="tick">
+                <input
+                  type="checkbox"
+                  checked={all}
+                  ref={(el) => {
+                    if (el) (el as HTMLInputElement).indeterminate = some;
+                  }}
+                  onChange={() => setCountySelected(county, !all)}
+                  aria-label={`Show all apartments in ${county}`}
+                />
+              </label>
               <button
-                class="area-chev"
+                class="name"
                 type="button"
-                aria-label={`${open ? "Collapse" : "Expand"} ${county}`}
-                aria-expanded={open}
-                onClick={() => toggle(county)}
-              >
-                <span class={open ? "chev open" : "chev"}>▸</span>
-              </button>
-              <button
-                class="area-county-label"
-                type="button"
+                title={open ? "Hide the towns" : "Show the towns"}
                 aria-expanded={open}
                 onClick={() => toggle(county)}
               >
                 {county}
+                <span class="caret" />
               </button>
-              <span class="chip">{total}</span>
-              <input
-                type="checkbox"
-                class={some ? "area-check partial" : "area-check"}
-                checked={all}
-                ref={(el) => {
-                  if (el) (el as HTMLInputElement).indeterminate = some;
-                }}
-                onChange={() => setCountySelected(county, !all)}
-                aria-label={`Select all apartments in ${county}`}
-              />
+              <span class="n">{total}</span>
             </div>
 
             {open ? (
-              <div class="area-towns">
+              <div>
                 {(() => {
                   const sorted = [...towns].sort(
                     (a, b) => (counts.get(b.name) ?? 0) - (counts.get(a.name) ?? 0),
@@ -136,26 +151,28 @@ export function AreaPanel() {
                   return (
                     <>
                       {majors.map((t) => (
-                        <div class="area-town" key={t.name}>
-                          <input
-                            type="checkbox"
-                            checked={isTownSelected(t.name)}
-                            onChange={() => toggleTown(t.name)}
-                            aria-label={`Show ${t.name} apartments`}
-                          />
+                        <div class="row sub" key={t.name}>
+                          <label class="tick">
+                            <input
+                              type="checkbox"
+                              checked={isTownSelected(t.name)}
+                              onChange={() => toggleTown(t.name)}
+                              aria-label={`Show ${t.name} apartments`}
+                            />
+                          </label>
                           <button
-                            class="area-town-name"
+                            class="name go"
                             type="button"
                             title={`Zoom to ${t.name}`}
                             onClick={() => mapActions.value?.flyTo(t.lng, t.lat, 13)}
                           >
                             {t.name}
                           </button>
-                          <span class="chip chip-sm">{counts.get(t.name) ?? 0}</span>
+                          <span class="n">{counts.get(t.name) ?? 0}</span>
                         </div>
                       ))}
                       {others.length > 0 ? (
-                        <div class="area-town" key="__other__">
+                        <label class="row sub" key="__other__">
                           <input
                             type="checkbox"
                             checked={otherSel}
@@ -165,13 +182,12 @@ export function AreaPanel() {
                                   !otherSel && otherNames.some((n) => selected.has(n));
                             }}
                             onChange={() => setTownsSelected(otherNames, !otherSel)}
-                            aria-label="Other small towns"
                           />
-                          <span class="area-town-name area-other">
-                            Other ({others.length} small towns)
+                          <span class="name" title={otherNames.join(", ")}>
+                            {others.length} smaller {others.length === 1 ? "town" : "towns"}
                           </span>
-                          <span class="chip chip-sm">{otherApts}</span>
-                        </div>
+                          <span class="n">{otherApts}</span>
+                        </label>
                       ) : null}
                     </>
                   );
@@ -181,99 +197,6 @@ export function AreaPanel() {
           </div>
         );
       })}
-      <style>{styles}</style>
     </section>
   );
 }
-
-const styles = `
-.area { border-bottom: 1px solid var(--border); }
-.area-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 12px 6px;
-}
-.area-title { flex: 1 1 auto; font-size: 13px; font-weight: 700; color: var(--text); }
-.area-clear {
-  flex: 0 0 auto;
-  padding: 2px 8px;
-  font-size: 11px;
-  color: var(--accent);
-  background: var(--accent-soft);
-  border: 1px solid var(--border);
-  border-radius: 999px;
-}
-.area-hint {
-  padding: 0 12px 10px;
-  font-size: 11.5px;
-  color: var(--muted);
-  line-height: 1.4;
-}
-.area-all {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 12px 8px;
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--text);
-  cursor: pointer;
-}
-.area-all input { accent-color: var(--accent); cursor: pointer; }
-.area-all span:nth-child(2) { flex: 1 1 auto; }
-.area-other { color: var(--muted); font-style: italic; }
-.area-county { border-top: 1px solid var(--border); }
-.area-county-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 7px 12px;
-}
-.area-county-head:hover { background: var(--panel-2); }
-.area-chev {
-  flex: 0 0 auto;
-  display: flex; align-items: center; justify-content: center;
-  width: 16px; height: 16px; padding: 0;
-  background: transparent; border: none; color: var(--muted);
-}
-.area-county-head .chev { display: inline-block; font-size: 11px; transition: transform .12s ease; }
-.area-county-head .chev.open { transform: rotate(90deg); }
-.area-county-label {
-  flex: 1 1 auto;
-  text-align: left;
-  padding: 0;
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--text);
-  background: transparent;
-  border: none;
-}
-.area-check { flex: 0 0 auto; accent-color: var(--accent); cursor: pointer; }
-.chip {
-  flex: 0 0 auto;
-  min-width: 22px; padding: 1px 6px;
-  font-size: 11px; text-align: center;
-  color: var(--muted); background: var(--panel-2);
-  border: 1px solid var(--border); border-radius: 999px;
-}
-.chip-sm { min-width: 18px; font-size: 10px; padding: 0 5px; }
-.area-towns { padding: 2px 0 6px 0; }
-.area-town {
-  display: flex; align-items: center; gap: 8px;
-  padding: 4px 12px 4px 34px;
-}
-.area-town:hover { background: var(--panel-2); }
-.area-town input { accent-color: var(--accent); cursor: pointer; }
-.area-town-name {
-  flex: 1 1 auto;
-  text-align: left;
-  padding: 0;
-  font-size: 12px;
-  color: var(--text);
-  background: transparent;
-  border: none;
-  cursor: pointer;
-}
-.area-town-name:hover { color: var(--accent); text-decoration: underline; }
-`;

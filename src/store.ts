@@ -35,10 +35,8 @@ export function distanceToFortMeadeMi(lat: number, lng: number): number {
 }
 
 // ---- Theme ----
-// index.html sets data-theme="light" before paint when light is wanted; dark
-// is the default and carries no attribute (the j4den.com convention). The
-// toggle writes the same localStorage key the site uses, so the choice
-// carries across j4den.com.
+// index.html sets data-theme before paint. The toggle writes the same
+// localStorage key the site uses, so the choice carries across j4den.com.
 export const theme = signal<"light" | "dark">(
   document.documentElement.getAttribute("data-theme") === "light" ? "light" : "dark",
 );
@@ -46,8 +44,7 @@ export const theme = signal<"light" | "dark">(
 export function toggleTheme(): void {
   const next = theme.value === "dark" ? "light" : "dark";
   theme.value = next;
-  if (next === "light") document.documentElement.setAttribute("data-theme", "light");
-  else document.documentElement.removeAttribute("data-theme");
+  document.documentElement.setAttribute("data-theme", next);
   try {
     localStorage.setItem("theme", next);
   } catch {
@@ -188,7 +185,8 @@ const PINS_KEY = "bw-corridor-pins";
 function loadPins(): CustomPin[] {
   try {
     const raw = localStorage.getItem(PINS_KEY);
-    if (raw) return JSON.parse(raw) as CustomPin[];
+    const list: unknown = raw ? JSON.parse(raw) : null;
+    if (Array.isArray(list)) return list as CustomPin[];
   } catch {
     /* ignore */
   }
@@ -209,9 +207,13 @@ function persistPins(): void {
 
 export function addPin(lng: number, lat: number, name?: string): string {
   const id = `pin-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+  // The first free number, so removing "Pin 1" doesn't lead to two "Pin 2"s.
+  const taken = new Set(customPins.value.map((p) => p.name));
+  let n = 1;
+  while (taken.has(`Pin ${n}`)) n++;
   const pin: CustomPin = {
     id,
-    name: name?.trim() || `Pin ${customPins.value.length + 1}`,
+    name: name?.trim() || `Pin ${n}`,
     lng: +lng.toFixed(6),
     lat: +lat.toFixed(6),
   };
@@ -220,17 +222,22 @@ export function addPin(lng: number, lat: number, name?: string): string {
   return id;
 }
 
+// A blank name is ignored: it would leave a pin with no label anywhere.
 export function renamePin(id: string, name: string): void {
+  name = name.trim();
+  if (!name) return;
   customPins.value = customPins.value.map((p) =>
     p.id === id ? { ...p, name } : p,
   );
   persistPins();
+  if (nearbyFocus.value?.id === id) nearbyFocus.value = { ...nearbyFocus.value, name };
 }
 
 export function removePin(id: string): void {
   customPins.value = customPins.value.filter((p) => p.id !== id);
   persistPins();
   if (commutePointId.value === id) setCommutePoint("meade");
+  if (nearbyFocus.value?.id === id) clearNearby();
 }
 
 // ---- Commute point: where "X mi to ..." is measured to ----
@@ -409,17 +416,30 @@ export function toggleCategory(category: CategoryId, on: boolean): void {
   activeFilters.value = next;
 }
 
-// Filtered apartment list for the tiles panel: selected areas ∩ search ∩
-// viewport ∩ commute radius. Nothing selected => empty list.
-export const visibleApartments = computed<Apartment[]>(() => {
+// Every apartment with a dot on the map, on screen or not: selected areas ∩
+// commute radius.
+export const pickedApartments = computed<Apartment[]>(() => {
   const sel = selectedTowns.value;
-  if (sel.size === 0) return [];
+  return apartments.value.filter((a) => !!a.town && sel.has(a.town) && withinCommute(a));
+});
+
+// Moves the map so all of those are in view.
+export function showPicked(): void {
+  const list = pickedApartments.value;
+  if (!list.length) return;
+  const lng = list.map((a) => a.lng);
+  const lat = list.map((a) => a.lat);
+  mapActions.value?.fitBounds([Math.min(...lng), Math.min(...lat), Math.max(...lng), Math.max(...lat)]);
+}
+
+// Filtered apartment list for the tiles panel: the picked ones ∩ search ∩
+// viewport. Nothing selected => empty list.
+export const visibleApartments = computed<Apartment[]>(() => {
   const q = searchQuery.value.trim().toLowerCase();
   const bounds = viewportBounds.value;
-  return apartments.value.filter((a) => {
-    if (!a.town || !sel.has(a.town)) return false;
-    if (!withinCommute(a)) return false;
-    if (q && !a.name.toLowerCase().includes(q) && !(a.town ?? "").toLowerCase().includes(q)) {
+  return pickedApartments.value.filter((a) => {
+    // The same fields the search box looks in, so a hit there is listed here.
+    if (q && ![a.name, a.town, a.address].some((v) => v?.toLowerCase().includes(q))) {
       return false;
     }
     if (bounds) {

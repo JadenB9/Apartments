@@ -1,69 +1,37 @@
+/* The font is j4den.com's own copy; anywhere else the system font stands in. */
+@font-face {
+  font-family: "Atkinson Next";
+  src: url("/fonts/atkinson-next.woff2") format("woff2");
+  font-weight: 200 800;
+  font-display: swap;
+}
+
 :root {
-  /* Warm "paper" palette, dark version — hand-set, not a stock dashboard.
-     Dark is the default on j4den.com and carries no attribute; the light set
-     below is applied by data-theme="light" (see the script in index.html). */
-  --bg: #12110e;
-  --panel: #1b1915;
-  --panel-2: #26231d;
-  --border: #3a342a;
-  --text: #ece6d8;
-  --muted: #a39883;
-  --accent: #5cbcb3;
-  --accent-soft: #1d3634;
-  --bookmark: #6aa8f0;
-  --bookmark-soft: #18222f;
-  --bookmark-hover: #1f2d3e;
-  --bookmark-line: #2f4a6b;
-  --nearby: #69c27c;
-  --nearby-soft: #172219;
-  --nearby-hover: #1e2c20;
-  --nearby-sel: #243a28;
-  --nearby-line: #2f5a38;
-  --pin: #f783ac;
-  --pin-strong: #e64980;
-  --pin-soft: #27161d;
-  --pin-chip: #3a1c28;
-  --pin-line: #6b2d45;
-  --apartments: #f0772f;
-  --food: #e8590c;
-  --shopping: #9775fa;
-  --entertainment: #51cf66;
-  --head-sheen: rgba(255, 255, 255, 0.03);
-  --shadow: rgba(0, 0, 0, 0.5);
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --bg: #0e1011;
+  --panel: #17191b;
+  --panel-2: #23272a;
+  --field: #0e1011;
+  --border: #34393d;
+  --edge: #6d757b;
+  --text: #f0efeb;
+  --muted: #a9adb0;
+  --accent: #a9c8e8;
+  --bookmark: #7fb4f0;
+  font: 15px/1.4 "Atkinson Next", "Segoe UI", system-ui, sans-serif;
   color-scheme: dark;
 }
 
 :root[data-theme="light"] {
-  /* Light version of the same paper palette. */
-  --bg: #ebe5d8;
-  --panel: #f7f3ea;
-  --panel-2: #ece5d6;
-  --border: #d9cfba;
-  --text: #2a2620;
-  --muted: #8a7f6b;
-  --accent: #1f6f6b;
-  --accent-soft: #d7e6e3;
-  --bookmark: #1971c2;
-  --bookmark-soft: #e7f1fb;
-  --apartments: #d9480f;
-  --food: #c2410c;
-  --shopping: #6741d9;
-  --entertainment: #2b8a3e;
-  --bookmark-hover: #dcebfb;
-  --bookmark-line: #a5c8ec;
-  --nearby: #2b8a3e;
-  --nearby-soft: #eef3ee;
-  --nearby-hover: #e0ebe1;
-  --nearby-sel: #d3e7d6;
-  --nearby-line: #a3d9b1;
-  --pin: #c2255c;
-  --pin-strong: #e64980;
-  --pin-soft: #fdeef5;
-  --pin-chip: #ffe3ee;
-  --pin-line: #f2a9c7;
-  --head-sheen: rgba(255, 255, 255, 0.5);
-  --shadow: rgba(60, 50, 30, 0.18);
+  --bg: #e4e7e9;
+  --panel: #ffffff;
+  --panel-2: #eef0f2;
+  --field: #ffffff;
+  --border: #d3d8db;
+  --edge: #7d868c;
+  --text: #16191b;
+  --muted: #565d62;
+  --accent: #1c4f7c;
+  --bookmark: #1864ab;
   color-scheme: light;
 }
 
@@ -81,22 +49,14 @@ html, body, #app {
 
 #app {
   display: grid;
-  grid-template-columns: 340px 1fr;
-  grid-template-rows: 1fr;
+  grid-template-columns: 360px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
 }
 
-button { font-family: inherit; cursor: pointer; }
+button, input, select { font: inherit; }
+button { cursor: pointer; }
 
-a { color: var(--accent); }
+a { color: var(--accent); text-underline-offset: 3px; }
+a:hover { text-decoration-thickness: 2px; }
 
-/* Keyboard focus stays visible everywhere, including the custom rows. */
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-
-/* Scrollbars */
-::-webkit-scrollbar { width: 10px; height: 10px; }
-::-webkit-scrollbar-thumb { background: var(--border); border-radius: 6px; }
-::-webkit-scrollbar-track { background: transparent; }
-
-@media (max-width: 760px) {
-  #app { grid-template-columns: 1fr; grid-template-rows: 1fr; }
-}
