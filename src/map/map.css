@@ -1,5 +1,7 @@
 /* MapLibre's popups, buttons and credit line in the panel's colours and type. */
 .maplibregl-map { font: inherit; }
+/* over the zoom buttons, which hid its close button on a phone */
+.maplibregl-popup { z-index: 3; }
 .mv-popup .maplibregl-popup-content {
   padding: 12px 14px;
   color: var(--text);

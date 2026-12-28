@@ -7,30 +7,30 @@
 }
 
 :root {
-  --bg: #0e1011;
-  --panel: #17191b;
-  --panel-2: #23272a;
-  --field: #0e1011;
-  --border: #34393d;
-  --edge: #6d757b;
-  --text: #f0efeb;
-  --muted: #a9adb0;
-  --accent: #a9c8e8;
+  --bg: #0a0a0a;
+  --panel: #0a0a0a;
+  --panel-2: #1c1c1c;
+  --field: #121212;
+  --border: #2e2e2e;
+  --edge: #6e6e6e;
+  --text: #fafafa;
+  --muted: #a0a0a0;
+  --accent: #fafafa;
   --bookmark: #7fb4f0;
   font: 15px/1.4 "Atkinson Next", "Segoe UI", system-ui, sans-serif;
   color-scheme: dark;
 }
 
 :root[data-theme="light"] {
-  --bg: #e4e7e9;
+  --bg: #e6e6e6;
   --panel: #ffffff;
-  --panel-2: #eef0f2;
+  --panel-2: #ececec;
   --field: #ffffff;
-  --border: #d3d8db;
-  --edge: #7d868c;
-  --text: #16191b;
-  --muted: #565d62;
-  --accent: #1c4f7c;
+  --border: #dcdcdc;
+  --edge: #7d7d7d;
+  --text: #0a0a0a;
+  --muted: #5c5c5c;
+  --accent: #0a0a0a;
   --bookmark: #1864ab;
   color-scheme: light;
 }
