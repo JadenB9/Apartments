@@ -13,8 +13,8 @@
     "seed-data": "bun run scripts/seed-data.ts"
   },
   "dependencies": {
-    "@preact/signals": "^2.11.3",
-    "maplibre-gl": "^6.14.0",
+    "@preact/signals": "^2.12.0",
+    "maplibre-gl": "^6.23.1",
     "pmtiles": "^3.2.1",
     "preact": "^10.29.8"
   },
@@ -22,7 +22,11 @@
     "@preact/preset-vite": "^2.10.6",
     "@types/geojson": "^7946.0.16",
     "typescript": "^5.9.3",
-    "vite": "^6.4.4",
+    "vite": "^6.4.6",
     "vite-plugin-compression2": "^1.4.0"
+  },
+  "overrides": {
+    "css-what": ">=8.1.0 <9",
+    "domutils": ">=4.1.0 <5"
   }
 }
