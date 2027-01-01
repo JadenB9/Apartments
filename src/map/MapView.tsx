@@ -9,7 +9,7 @@
 // self-host a pmtiles extract of the corridor (pmtiles@3 is already a
 // dependency) and swap these raster sources for a vector style.
 
-import { useEffect, useRef } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { effect } from "@preact/signals";
 import * as maplibregl from "maplibre-gl";
 import type {
@@ -344,6 +344,7 @@ export function MapView() {
   const popupRef = useRef<maplibregl.Popup | null>(null);
   // Tracks which categories already have source+layers added to the map.
   const installedRef = useRef<Set<CategoryId>>(new Set());
+  const [noMap, setNoMap] = useState(false);
 
   useEffect(() => {
     if (!containerRef.current) return;
@@ -372,7 +373,7 @@ export function MapView() {
       [e + padX, n + padY],
     ];
 
-    const map = new maplibregl.Map({
+    const options: maplibregl.MapOptions = {
       container: containerRef.current,
       style: BASEMAP_STYLE,
       center: MAP_CENTER,
@@ -383,7 +384,15 @@ export function MapView() {
       // Keeps the view in the URL as "#map=z/lat/lng" so a link reopens the
       // same spot; urlState.ts adds the rest of the app state next to it.
       hash: "map",
-    });
+    };
+    let map: maplibregl.Map;
+    try {
+      map = new maplibregl.Map(options);
+    } catch {
+      // No WebGL 2: an old computer, or graphics acceleration turned off.
+      setNoMap(true);
+      return;
+    }
     mapRef.current = map;
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
 
@@ -657,6 +666,7 @@ export function MapView() {
             ],
             { padding: 30 },
           );
+          fitPopup();
         }
       });
     }
@@ -1161,10 +1171,18 @@ export function MapView() {
   }, []);
 
   return (
-    <div
-      ref={containerRef}
-      style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }}
-    />
+    <>
+      <div
+        ref={containerRef}
+        style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }}
+      />
+      {noMap ? (
+        <p class="no-map" role="alert">
+          The map can't be drawn here: it needs WebGL 2, which this browser doesn't have or has turned off. The
+          list and its links still work.
+        </p>
+      ) : null}
+    </>
   );
 }
 

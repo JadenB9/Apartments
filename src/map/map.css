@@ -38,12 +38,23 @@
 .maplibregl-ctrl.maplibregl-ctrl-attrib { padding: 2px 6px; color: var(--text); font-size: 12px; background: var(--panel); }
 .maplibregl-ctrl-attrib a { color: inherit; text-decoration: underline; }
 [data-theme="dark"] .maplibregl-ctrl button .maplibregl-ctrl-icon { filter: invert(1); }
+.no-map { display: flex; align-items: center; justify-content: center; margin: 0; padding: 24px; color: var(--muted); text-align: center; }
 @media (max-width: 760px) {
-  .maplibregl-ctrl.maplibregl-ctrl-attrib { font-size: 11px; line-height: 1.35; }
+  .maplibregl-ctrl.maplibregl-ctrl-attrib { line-height: 1.35; }
 }
+/* fingers: 44 pixels to tap */
 @media (pointer: coarse) {
-  .maplibregl-ctrl-group button { width: 40px; height: 40px; }
-  .mv-popup .maplibregl-popup-close-button { width: 40px; height: 40px; }
-  .mv-popup button.mv-act { min-height: 40px; }
-  .mv-popup .mv-links a { padding: 9px 0; }
+  .maplibregl-ctrl-group button { width: 44px; height: 44px; }
+  .mv-popup .maplibregl-popup-close-button { width: 44px; height: 44px; }
+  .mv-popup button.mv-act { min-height: 44px; }
+  .mv-popup .mv-tags { margin: 0; }
+  .mv-popup .mv-actions, .mv-popup .mv-links { margin-top: 4px; }
+  .mv-popup a { display: inline-flex; align-items: center; min-width: 44px; min-height: 44px; }
+}
+/* A short phone: what is said about a place lies along the bottom of the map
+   and scrolls, so none of it is cut off. */
+@media (pointer: coarse) and (max-width: 760px) and (max-height: 600px) {
+  .maplibregl-popup.mv-popup { top: auto; right: 8px; bottom: 8px; left: 54px; max-width: none !important; transform: none !important; }
+  .mv-popup .maplibregl-popup-tip { display: none; }
+  .mv-popup .maplibregl-popup-content { max-height: calc(var(--map-h) - 16px); overflow-y: auto; overscroll-behavior: contain; }
 }

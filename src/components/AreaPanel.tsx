@@ -2,6 +2,7 @@ import { useState } from "preact/hooks";
 import {
   apartmentCountByTown,
   clearSelectedTowns,
+  failedLoads,
   isTownSelected,
   mapActions,
   selectAllTowns,
@@ -15,6 +16,7 @@ import {
   pickedApartments,
   showPicked,
 } from "../store";
+import { loadCore } from "../data/loader";
 
 // Towns with fewer apartments than this are folded into one "Other" row per
 // county so the list stays short.
@@ -60,7 +62,14 @@ export function AreaPanel() {
           </button>
         ) : null}
       </div>
-      {selected.size === 0 ? (
+      {failedLoads.value.has("apartments") ? (
+        <p class="hint" role="alert">
+          The apartments could not be loaded.{" "}
+          <button class="txt" type="button" onClick={() => void loadCore()}>
+            Try again
+          </button>
+        </p>
+      ) : selected.size === 0 ? (
         <p class="hint">Pick a county or a town to see its apartments on the map and in a list.</p>
       ) : (
         // The list is the last thing in the panel, often below the fold, and on

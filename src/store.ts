@@ -58,6 +58,9 @@ export const towns = signal<Town[]>([]);
 export const apartments = signal<Apartment[]>([]);
 // Lazily-loaded GeoJSON per category (apartments loaded eagerly).
 export const categoryData = signal<Partial<Record<CategoryId, FeatureCollection>>>({});
+// What could not be fetched. "apartments" stands for everything the page needs
+// at the start (see loadCore).
+export const failedLoads = signal<ReadonlySet<CategoryId>>(new Set());
 
 // ---- Filters / selection ----
 // Enabled subcategory keys: `${categoryId}:${subId}` for food/shopping/
@@ -186,7 +189,16 @@ function loadPins(): CustomPin[] {
   try {
     const raw = localStorage.getItem(PINS_KEY);
     const list: unknown = raw ? JSON.parse(raw) : null;
-    if (Array.isArray(list)) return list as CustomPin[];
+    if (Array.isArray(list)) {
+      // One bad entry would stop the whole map from being drawn.
+      return (list as CustomPin[]).filter(
+        (p) =>
+          typeof p?.id === "string" &&
+          typeof p.name === "string" &&
+          Number.isFinite(p.lng) &&
+          Number.isFinite(p.lat),
+      );
+    }
   } catch {
     /* ignore */
   }

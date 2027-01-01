@@ -5,6 +5,7 @@ import type { CategoryId } from "../data/types";
 import {
   activeFilters,
   categoriesMeta,
+  failedLoads,
   isSubActive,
   nearbyRadiusMi,
   toggleCategory,
@@ -25,6 +26,8 @@ export function Sidebar() {
   const filters = activeFilters.value; // subscribe to filter changes
 
   const radius = nearbyRadiusMi.value; // subscribe
+  const failed = AMENITY_CATEGORIES.filter((c) => failedLoads.value.has(c.id));
+  const asOf = categoriesMeta.value?.generatedAt;
 
   return (
     <section class="sec">
@@ -47,6 +50,18 @@ export function Sidebar() {
         />
         <output>{radius} mi</output>
       </div>
+      {failed.length > 0 ? (
+        <p class="hint" role="alert">
+          Some of these places could not be loaded.{" "}
+          <button
+            class="txt"
+            type="button"
+            onClick={() => failed.forEach((c) => void loadCategory(c.id))}
+          >
+            Try again
+          </button>
+        </p>
+      ) : null}
       {AMENITY_CATEGORIES.map((cat) => {
         const isOpen = !!expanded[cat.id];
         const subKeys = cat.subcategories.map((s) => `${cat.id}:${s.id}`);
@@ -124,6 +139,18 @@ export function Sidebar() {
           </div>
         );
       })}
+      {asOf ? (
+        <p class="hint as-of">
+          Apartments and places are from OpenStreetMap as of{" "}
+          {new Date(asOf).toLocaleDateString("en-US", {
+            year: "numeric",
+            month: "long",
+            day: "numeric",
+            timeZone: "UTC",
+          })}
+          . Some may have opened, closed or moved since.
+        </p>
+      ) : null}
     </section>
   );
 }

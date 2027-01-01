@@ -14,6 +14,7 @@ import {
   apartments,
   categoriesMeta,
   categoryData,
+  failedLoads,
   towns,
 } from "../store";
 
@@ -32,8 +33,29 @@ async function getJSON<T>(path: string): Promise<T> {
   return (await res.json()) as T;
 }
 
+// Notes that a file did not arrive, or that it now has (or is being tried
+// again). peek(): an effect that loads something must not run again for this.
+function markFailed(cat: CategoryId, failed: boolean): void {
+  const now = failedLoads.peek();
+  if (now.has(cat) === failed) return;
+  const next = new Set(now);
+  if (failed) next.add(cat);
+  else next.delete(cat);
+  failedLoads.value = next;
+}
+
 // Eager: things needed for first paint (taxonomy counts, towns, apartments).
+// A failure is noted under "apartments"; the panel says so and can try again.
 export async function loadCore(): Promise<void> {
+  markFailed("apartments", false);
+  try {
+    await fetchCore();
+  } catch {
+    markFailed("apartments", true);
+  }
+}
+
+async function fetchCore(): Promise<void> {
   const [meta, townList, aptFC] = await Promise.all([
     getJSON<CategoriesPayload>("categories.json"),
     getJSON<Town[]>("towns.json"),
@@ -59,18 +81,21 @@ const FILE_BY_CATEGORY: Record<CategoryId, string> = {
   entertainment: "entertainment.json",
 };
 
-const inflight = new Map<CategoryId, Promise<FeatureCollection>>();
+const inflight = new Map<CategoryId, Promise<void>>();
 
-// Lazy: load a category's GeoJSON the first time it's toggled on.
-export async function loadCategory(cat: CategoryId): Promise<FeatureCollection> {
-  const existing = categoryData.value[cat];
-  if (existing) return existing;
+// Lazy: load a category's GeoJSON the first time it's toggled on. Never
+// rejects: a failure is noted in failedLoads, and the next call tries again.
+export async function loadCategory(cat: CategoryId): Promise<void> {
+  if (categoryData.value[cat]) return;
   let p = inflight.get(cat);
   if (!p) {
-    p = getJSON<FeatureCollection>(FILE_BY_CATEGORY[cat]).then((fc) => {
-      categoryData.value = { ...categoryData.value, [cat]: fc };
-      return fc;
-    });
+    markFailed(cat, false);
+    p = getJSON<FeatureCollection>(FILE_BY_CATEGORY[cat])
+      .then((fc) => {
+        categoryData.value = { ...categoryData.value, [cat]: fc };
+      })
+      .catch(() => markFailed(cat, true))
+      .finally(() => inflight.delete(cat));
     inflight.set(cat, p);
   }
   return p;

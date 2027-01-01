@@ -61,6 +61,9 @@ bun run build:j4den
 rsync -a --delete --exclude '*.br' --exclude '*.gz' dist/ ../j4den/frontend/public/apartments/
 ```
 
+Change styles and texts here, never in the site's copy: the next build replaces
+that folder.
+
 ## Where the data comes from
 
 All places are sourced from **OpenStreetMap** via the **Overpass API** and baked
@@ -73,7 +76,8 @@ into `public/data/*.json` at build time:
   into subcategories (cuisine types, grocery/mall/clothing, cinema/parks/fitness,
   …). Unnamed ones (mostly sports pitches) are skipped.
 - `towns.json` — every town/village/suburb in the corridor.
-- `categories.json` — the taxonomy + live counts.
+- `categories.json` — the taxonomy, the counts and the day the data was fetched,
+  which the panel shows.
 
 ### Refresh the full dataset
 
