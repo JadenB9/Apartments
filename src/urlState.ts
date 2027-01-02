@@ -5,6 +5,7 @@
 //   near    the nearby focus (an apartment id or "town:Name"), r its radius
 //   amen    enabled amenity subcategories (food:italian,...) when no focus
 //   within  commute radius in miles around Fort Meade
+//   forts   1 while the forts are drawn
 //   sel     the place whose popup is open
 // Nothing is written until the params from the URL have been applied, so a
 // link isn't wiped by the app's own empty starting state.
@@ -21,11 +22,12 @@ import {
   nearbyRadiusMi,
   selectedPlaceId,
   selectedTowns,
+  showForts,
   showNearby,
   towns,
 } from "./store";
 
-const OURS = ["towns", "near", "r", "amen", "within", "sel"];
+const OURS = ["towns", "near", "r", "amen", "within", "forts", "sel"];
 
 function readParams(): Map<string, string> {
   const out = new Map<string, string>();
@@ -95,6 +97,8 @@ function applyParams(): void {
     commutePointId.value = "meade";
     commuteMaxMi.value = within;
   }
+  // Set directly as well: a link doesn't change what you chose yourself.
+  if (p.get("forts") === "1") showForts.value = true;
   const sel = p.get("sel");
   if (sel && apartments.value.some((a) => a.id === sel)) {
     const a = apartments.value.find((x) => x.id === sel)!;
@@ -143,6 +147,7 @@ export function startUrlState(): void {
           commutePointId.value === "meade" && commuteMaxMi.value > 0
             ? String(commuteMaxMi.value)
             : null,
+        forts: showForts.value ? "1" : null,
         sel: selectedPlaceId.value,
       });
     });

@@ -1,5 +1,5 @@
 /**
- * Data pipeline for the Baltimore–Washington corridor map.
+ * Data pipeline for Maryland Map (the Baltimore–Washington corridor).
  *
  * Queries the OpenStreetMap Overpass API and pre-bakes static JSON into
  * `public/data/`. The web app makes ZERO runtime API calls — this output is the
@@ -21,7 +21,7 @@
 import { mkdir } from "node:fs/promises";
 import { resolve } from "node:path";
 
-import { BBOX } from "../src/data/config";
+import { BBOX, FORT_MEADE_CENTER } from "../src/data/config";
 import { classify } from "../src/data/taxonomy";
 import { CATEGORIES } from "../src/data/taxonomy";
 import type {
@@ -149,12 +149,12 @@ out center tags;`,
 );
 out;`,
 
-  // The Fort George G. Meade installation boundary (a multipolygon relation),
-  // so we can draw the real outline instead of an approximation.
-  fortMeade: `[out:json][timeout:60];
+  // Fort Meade's boundary (a multipolygon relation) and the three old harbor
+  // forts, by their OpenStreetMap ids.
+  forts: `[out:json][timeout:60];
 (
-  relation["landuse"="military"]["name"~"Meade",i](${b});
-  way["landuse"="military"]["name"~"Meade",i](${b});
+  relation(133445);
+  way(id:1220301007,279669030,336166667);
 );
 out geom;`,
 
@@ -186,7 +186,7 @@ async function runOverpass(label: string, query: string): Promise<OverpassElemen
           headers: {
             "Content-Type": "application/x-www-form-urlencoded",
             // Overpass returns 406 to requests without a descriptive User-Agent.
-            "User-Agent": "bw-corridor-map/1.0 (personal apartment-finder project)",
+            "User-Agent": "maryland-map/1.0 (personal apartment-finder project)",
           },
           body: new URLSearchParams({ data: query }).toString(),
         });
@@ -343,7 +343,7 @@ function buildTowns(elements: OverpassElement[]): Town[] {
 }
 
 // ---------------------------------------------------------------------------
-// Fort Meade boundary (stitch multipolygon outer ways into closed rings)
+// Forts (stitch multipolygon outer ways into closed rings)
 // ---------------------------------------------------------------------------
 
 type Ring = [number, number][];
@@ -386,32 +386,37 @@ function stitchRings(ways: Ring[]): Ring[] {
   return rings;
 }
 
-/** Build a GeoJSON Feature (Polygon/MultiPolygon) for the Fort Meade boundary. */
-function buildFortMeade(elements: OverpassElement[]): unknown | null {
-  const rel = elements.find((e) => e.type === "relation" && e.members?.length);
-  let outerWays: Ring[] = [];
-  let name = "Fort George G. Meade";
-
-  if (rel) {
-    name = rel.tags?.name ?? name;
-    outerWays = (rel.members ?? [])
-      .filter((m) => m.role === "outer" && m.geometry && m.geometry.length > 1)
-      .map((m) => m.geometry!.map((g) => [g.lon, g.lat] as [number, number]));
-  } else {
-    const ways = elements.filter((e) => e.type === "way" && e.geometry?.length);
-    outerWays = ways.map((w) => w.geometry!.map((g) => [g.lon, g.lat] as [number, number]));
-    name = ways[0]?.tags?.name ?? name;
+/** One GeoJSON Feature (Polygon/MultiPolygon) per fort, with where its name goes. */
+function buildForts(elements: OverpassElement[]): unknown[] {
+  const out: unknown[] = [];
+  for (const e of elements) {
+    const ways =
+      e.type === "relation"
+        ? (e.members ?? []).filter((m) => m.role === "outer").map((m) => m.geometry)
+        : [e.geometry];
+    const rings = stitchRings(
+      ways
+        .filter((g) => g && g.length > 1)
+        .map((g) => g!.map((p) => [p.lon, p.lat] as [number, number])),
+    );
+    if (!rings.length) continue;
+    const meade = /Meade/.test(e.tags?.name ?? "");
+    const xs = rings.flat().map((p) => p[0]);
+    const ys = rings.flat().map((p) => p[1]);
+    const mid = (v: number[]) => Number(((Math.min(...v) + Math.max(...v)) / 2).toFixed(6));
+    out.push({
+      type: "Feature",
+      properties: {
+        name: meade ? "Fort Meade" : e.tags?.name,
+        label: meade ? FORT_MEADE_CENTER : [mid(xs), mid(ys)],
+      },
+      geometry:
+        rings.length === 1
+          ? { type: "Polygon", coordinates: [rings[0]] }
+          : { type: "MultiPolygon", coordinates: rings.map((r) => [r]) },
+    });
   }
-
-  const rings = stitchRings(outerWays);
-  if (!rings.length) return null;
-
-  const geometry =
-    rings.length === 1
-      ? { type: "Polygon", coordinates: [rings[0]] }
-      : { type: "MultiPolygon", coordinates: rings.map((r) => [r]) };
-
-  return { type: "Feature", properties: { name }, geometry };
+  return out;
 }
 
 // ---------------------------------------------------------------------------
@@ -777,7 +782,7 @@ async function writeJson(file: string, data: unknown): Promise<void> {
 // ---------------------------------------------------------------------------
 
 async function main() {
-  console.log("BW-corridor data pipeline");
+  console.log("Maryland Map data pipeline");
   console.log(`bbox (S,W,N,E) = ${BBOX_LITERAL}`);
   console.log(`output dir     = ${OUTPUT_DIR}\n`);
 
@@ -800,7 +805,7 @@ async function main() {
   const entertainmentRaw = await runOverpass("entertainment", QUERIES.entertainment);
   await sleep(POLITE_DELAY_MS);
 
-  const fortMeadeRaw = await runOverpass("fortMeade", QUERIES.fortMeade);
+  const fortsRaw = await runOverpass("forts", QUERIES.forts);
   await sleep(POLITE_DELAY_MS);
 
   const countiesRaw = await runOverpass("counties", QUERIES.counties);
@@ -857,11 +862,11 @@ async function main() {
   await writeJson("shopping.json", fc(places.shopping.map(toFeature)));
   await writeJson("entertainment.json", fc(places.entertainment.map(toFeature)));
 
-  const fortMeade = buildFortMeade(fortMeadeRaw);
-  if (fortMeade) {
-    await writeJson("fort-meade.json", fortMeade);
+  const forts = buildForts(fortsRaw);
+  if (forts.length) {
+    await writeJson("forts.json", { type: "FeatureCollection", features: forts });
   } else {
-    console.warn("  !! Fort Meade boundary not found — skipping fort-meade.json");
+    console.warn("  !! No forts found — keeping the forts.json that is there");
   }
 
   if (counties.length) {

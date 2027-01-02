@@ -62,6 +62,28 @@ export const categoryData = signal<Partial<Record<CategoryId, FeatureCollection>
 // at the start (see loadCore).
 export const failedLoads = signal<ReadonlySet<CategoryId>>(new Set());
 
+// ---- Forts: their outlines and names on the map. Off until asked for. ----
+const FORTS_KEY = "bw-corridor-forts";
+export const showForts = signal<boolean>(
+  (() => {
+    try {
+      return localStorage.getItem(FORTS_KEY) === "1";
+    } catch {
+      return false;
+    }
+  })(),
+);
+
+export function toggleForts(): void {
+  showForts.value = !showForts.value;
+  try {
+    if (showForts.value) localStorage.setItem(FORTS_KEY, "1");
+    else localStorage.removeItem(FORTS_KEY);
+  } catch {
+    /* private mode: the choice just won't persist */
+  }
+}
+
 // ---- Filters / selection ----
 // Enabled subcategory keys: `${categoryId}:${subId}` for food/shopping/
 // entertainment only. Apartments are driven by area selection (selectedTowns),

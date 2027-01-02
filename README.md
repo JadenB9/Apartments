@@ -1,4 +1,4 @@
-# BW Corridor Map
+# Maryland Map
 
 A fast, lightweight web app mapping **the Baltimore–Washington corridor** — the
 area *between* Baltimore City and Washington, DC (Columbia, Laurel, Jessup,
@@ -18,6 +18,8 @@ Things worth knowing about:
   popup, so a pasted link lands on the same picture (`src/urlState.ts`).
 - **Commute distance.** Measure every apartment to Fort Meade or to any pin you
   dropped, and limit the list and map to apartments within N miles.
+- **Forts.** A switch under the places draws Fort Meade, Fort McHenry, Fort
+  Carroll and Fort Armistead. It is off until you turn it on.
 - **Compare.** Mark two apartments and a side-by-side panel shows distances,
   nearby food/shopping/fun counts and links.
 - **Keyboard.** Arrow keys move through the list and the nearby results, Enter opens a

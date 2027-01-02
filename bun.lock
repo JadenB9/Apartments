@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "bw-corridor-map",
+      "name": "maryland-map",
       "dependencies": {
         "@preact/signals": "^2.12.0",
         "maplibre-gl": "^6.23.1",

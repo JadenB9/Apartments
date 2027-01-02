@@ -20,7 +20,7 @@ export function App() {
         <SplitHandle />
         <header class="app-head">
           <div class="app-head-row">
-            <h1>BW Corridor Map</h1>
+            <h1>Maryland Map</h1>
             <div class="head-btns">
               <ShareButton />
               <button class="txt" type="button" onClick={toggleTheme}>

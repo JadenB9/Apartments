@@ -8,7 +8,9 @@ import {
   failedLoads,
   isSubActive,
   nearbyRadiusMi,
+  showForts,
   toggleCategory,
+  toggleForts,
   toggleSub,
 } from "../store";
 
@@ -139,6 +141,15 @@ export function Sidebar() {
           </div>
         );
       })}
+      <div class="row">
+        <label class="tick">
+          <input type="checkbox" checked={showForts.value} onChange={toggleForts} id="forts" />
+        </label>
+        <span class="key ring" />
+        <label class="name" for="forts">
+          Forts
+        </label>
+      </div>
       {asOf ? (
         <p class="hint as-of">
           Apartments and places are from OpenStreetMap as of{" "}

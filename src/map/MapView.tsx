@@ -55,6 +55,7 @@ import {
   setCommutePoint,
   setTownsSelected,
   showNearby,
+  showForts,
   toggleBookmark,
   toggleCompare,
   towns,
@@ -64,7 +65,7 @@ import {
 import { dataUrl, loadCore, loadCategory } from "../data/loader";
 import { googleMapsLink } from "../data/links";
 import { CATEGORIES, CATEGORY_BY_ID } from "../data/taxonomy";
-import { FORT_MEADE_CENTER, MAP_BOUNDS, MAP_CENTER, INITIAL_ZOOM } from "../data/config";
+import { MAP_BOUNDS, MAP_CENTER, INITIAL_ZOOM } from "../data/config";
 import type { CategoryId, PlaceFeature } from "../data/types";
 import { PIN_SVG } from "../icons";
 
@@ -76,7 +77,7 @@ const CATEGORY_IDS: CategoryId[] = CATEGORIES.map((c) => c.id);
 const ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services";
 const BASEMAP_STYLE: StyleSpecification = {
   version: 8,
-  // Glyphs for the symbol layers (town labels, the Fort Meade label, cluster
+  // Glyphs for the symbol layers (town labels, the fort labels, cluster
   // counts) are served with the app from public/glyphs — the Latin ranges of
   // Open Sans Bold, originally from fonts.openmaptiles.org — so labels don't
   // depend on a third-party server being up.
@@ -360,7 +361,7 @@ export function MapView() {
       fetch(dataUrl(file))
         .then((r) => (r.ok ? r.json() : null))
         .catch(() => null);
-    const fortMeadeReq = getOverlay("fort-meade.json") as Promise<GeoJSON.Feature | null>;
+    const fortsReq = getOverlay("forts.json") as Promise<GeoJSON.FeatureCollection | null>;
     const countiesReq = getOverlay("counties.json") as Promise<GeoJSON.FeatureCollection | null>;
 
     // maxBounds: generous padding around MAP_BOUNDS so there's room to pan and
@@ -769,20 +770,23 @@ export function MapView() {
       registerActions();
       onMoveEnd(); // seed initial bounds
 
-      // ---- Fort Meade installation outline (real OSM boundary, baked JSON). ----
-      fortMeadeReq.then((geo) => {
-          if (!geo || map.getSource("src-fort-meade")) return;
-          map.addSource("src-fort-meade", { type: "geojson", data: geo });
+      // ---- Forts: real outlines from OpenStreetMap, drawn while the switch is on. ----
+      fortsReq.then((fc) => {
+          if (!fc || map.getSource("src-forts")) return;
+          const visibility = showForts.peek() ? "visible" : "none";
+          map.addSource("src-forts", { type: "geojson", data: fc });
           map.addLayer({
-            id: "fort-meade-fill",
+            id: "forts-fill",
             type: "fill",
-            source: "src-fort-meade",
+            source: "src-forts",
+            layout: { visibility },
             paint: { "fill-color": "#ffd43b", "fill-opacity": 0.06 },
           });
           map.addLayer({
-            id: "fort-meade-outline",
+            id: "forts-outline",
             type: "line",
-            source: "src-fort-meade",
+            source: "src-forts",
+            layout: { visibility },
             paint: {
               // Bright yellow dashed line stands out on satellite imagery.
               "line-color": "#ffd43b",
@@ -790,22 +794,26 @@ export function MapView() {
               "line-dasharray": [3, 2],
             },
           });
-          // One label at the installation's center. Labelling the polygon
-          // itself printed "FORT MEADE" once per piece of the boundary.
-          map.addSource("src-fort-meade-label", {
+          // One label at each fort's center. Labelling the polygons
+          // themselves printed "FORT MEADE" once per piece of the boundary.
+          map.addSource("src-fort-labels", {
             type: "geojson",
             data: {
-              type: "Feature",
-              properties: {},
-              geometry: { type: "Point", coordinates: FORT_MEADE_CENTER },
+              type: "FeatureCollection",
+              features: fc.features.map((f) => ({
+                type: "Feature",
+                properties: { name: f.properties?.name },
+                geometry: { type: "Point", coordinates: f.properties?.label },
+              })),
             },
           });
           map.addLayer({
-            id: "fort-meade-label",
+            id: "forts-label",
             type: "symbol",
-            source: "src-fort-meade-label",
+            source: "src-fort-labels",
             layout: {
-              "text-field": "Fort Meade",
+              visibility,
+              "text-field": ["get", "name"],
               "text-font": LABEL_FONT,
               "text-size": 13,
               "text-letter-spacing": 0.05,
@@ -817,14 +825,22 @@ export function MapView() {
               "text-halo-width": 1.8,
             },
           });
+          disposers.push(
+            effect(() => {
+              const v = showForts.value ? "visible" : "none";
+              for (const id of ["forts-fill", "forts-outline", "forts-label"]) {
+                if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", v);
+              }
+            }),
+          );
       });
 
       // ---- County outlines: show the boundary of each selected county. ----
       countiesReq.then((fc) => {
           if (!fc || map.getSource("src-counties")) return;
           map.addSource("src-counties", { type: "geojson", data: fc });
-          // Insert below Fort Meade so the base stays prominent.
-          const before = map.getLayer("fort-meade-fill") ? "fort-meade-fill" : undefined;
+          // Insert below the forts so their outlines stay on top.
+          const before = map.getLayer("forts-fill") ? "forts-fill" : undefined;
           map.addLayer(
             {
               id: "county-fill",
